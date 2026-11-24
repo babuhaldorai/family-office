@@ -44,8 +44,11 @@ with Playwright. Sample mode uses made-up data in memory and never touches Fireb
 Sample tests: `smoke-sample.js`, `e2e-sample.js` to `e2e-sample-6.js`.
 
 ## Decisions the owner made (do not undo without asking)
-- Harvest form is laid out like the paper slip: one block per worker with bags, then that worker's
-  deduction split into water, bags and other (other needs a comment). Wages are on net kg.
+- Harvest form is laid out like the paper slip, one compact row per worker (24 Nov 2026):
+  Name | bag boxes (an empty box is always waiting for the next bag) | deduction | net (wage under it),
+  with that worker's deduction split into water, bags and other on a thin line under the row
+  (other needs a comment), and a Total row at the bottom. Wages are on net kg; each worker's wage is
+  worked out in the "Deduction and wages" card.
 - The agent rate is usually unknown at harvest time; it is entered when the agent pays.
 - Differences between what was due and what was paid need a reason, and can carry a comment.
 - Each field can have a usual agent with dates; changing it warns about past harvests that disagree.
@@ -75,7 +78,9 @@ Sample tests: `smoke-sample.js`, `e2e-sample.js` to `e2e-sample-6.js`.
 - Reminder emails: per address, each person gets one combined email (rent not logged, their action
   items, optionally everything else that needs attention).
 
-## Where things stood (20 Nov 2026)
+## Where things stood (24 Nov 2026)
+- The owner is out of Netlify build credit: every push to `staging` starts a build. Commit but do NOT
+  push until the owner says deploys can resume (commits made then are local until pushed).
 - Staging holds the records the owner wants to keep. Next step is going live: see `PRODUCTION.md`.
   The owner is taking two backups first (production old app, and staging) and will say "go".
 - Working on staging: GitHub backup, reminder emails.

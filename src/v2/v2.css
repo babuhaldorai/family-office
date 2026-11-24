@@ -225,3 +225,23 @@
    and the rounded corners, when the app is opened from the home screen. */
 .v2 { box-sizing: border-box; padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 .v2-center { padding-top: calc(24px + env(safe-area-inset-top)); }
+
+/* Harvest: one row per worker — name | bag boxes | deduction | net | remove */
+.v2-hgrid { display: grid; grid-template-columns: minmax(0, 1fr) 96px 32px 46px 22px; gap: 4px; align-items: start; }
+@media (min-width: 420px) { .v2-hgrid { grid-template-columns: minmax(0, 1fr) minmax(96px, 1.4fr) 36px 50px 24px; } }
+.v2-hgrid .r { text-align: right; }
+.v2-hgrid > .v2-num { padding-top: 10px; font-variant-numeric: tabular-nums; }
+.v2-hhead { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; padding-bottom: 4px; border-bottom: 1px solid var(--line2); }
+.v2-hrow { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line2); }
+.v2 .v2-hrow select.v2-inp { min-height: 40px; padding: 4px 2px; font-size: 15px; }
+.v2-hbags { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
+.v2 .v2-hbags .v2-inp { min-height: 40px; padding: 4px 1px; text-align: center; }
+.v2 .v2-hbags .v2-inp:placeholder-shown { border-style: dashed; }
+.v2-hded { display: flex; gap: 6px; align-items: center; }
+.v2-hded label { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); flex: 1; min-width: 0; }
+.v2 .v2-hded .v2-inp { min-height: 36px; padding: 4px 6px; text-align: center; }
+.v2-htot { padding-top: 10px; border-top: 2px solid var(--input); font-weight: 600; }
+.v2-htot > span:nth-child(2) { grid-column: 2; padding-top: 0; }
+.v2-htot > .v2-num { padding-top: 0; }
+@media (min-width: 700px) { .v2-hgrid { grid-template-columns: 180px minmax(0, 1fr) 64px 72px 28px; } }
+.v2-hgrid .v2-x { width: 22px; height: 40px; padding: 0; font-size: 20px; }

@@ -23,9 +23,10 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); console.log(
   await page.getByLabel('Worker 2 deducted for other').fill('1');
   await page.getByLabel('Worker 2 other deduction comment').fill('Coarse leaf');
   let t = await text();
-  assert(/355\.0 weighed − 13\.0 deducted/.test(t) && /342\.0 kg/.test(t), 'receipt: 355 weighed, 13 deducted, 342 net');
-  assert(/191\.0 − 7\.0\s*184\.0 kg[\s\S]*?184\.0 kg × ₹6\s*₹1,104/.test(t), 'column 1: 191 - 7 = 184 kg x 6 = 1,104 as on the slip');
-  assert(/164\.0 − 6\.0\s*158\.0 kg[\s\S]*?158\.0 kg × ₹6\s*₹948/.test(t), 'column 2: 164 - 6 = 158 kg x 6 = 948 as on the slip');
+  assert(/Total\s*355\.0 kg\s*\d+ bags weighed\s*13\.0\s*342\.0/.test(t), 'receipt total row: 355 weighed, 13 deducted, 342 net');
+  const row = async (n) => (await page.locator('.v2-hrow').nth(n).innerText()).replace(/\s+/g, ' ');
+  assert(/ 7\.0 184\.0 ₹1,104/.test(await row(0)) && /184\.0 kg × ₹6\s*₹1,104/.test(t), 'column 1 row: 7 deducted, 184 net, wages 184 kg x 6 = 1,104 as on the slip');
+  assert(/ 6\.0 158\.0 ₹948/.test(await row(1)) && /158\.0 kg × ₹6\s*₹948/.test(t), 'column 2 row: 6 deducted, 158 net, wages 158 kg x 6 = 948 as on the slip');
   await page.getByRole('button', { name: 'Save harvest' }).click(); await page.waitForTimeout(400);
   await page.locator('tr.tap, button.v2-row.tap').filter({ hasText: '355.0' }).first().click().catch(() => {});
   await page.waitForTimeout(300);

@@ -120,12 +120,14 @@ export default function Harvest({ id, query }) {
   const wageOf = (wid) => preview.workers.find((w) => w.workerId === wid);
 
   const setGroup = (gi, patch) => set('groups', (gs) => gs.map((g, j) => (j === gi ? { ...g, ...(typeof patch === 'function' ? patch(g) : patch) } : g)));
-  const setBag = (gi, bi, v) => setGroup(gi, (g) => ({ bags: g.bags.map((x, j) => (j === bi ? v : x)) }));
+  const setBag = (gi, bi, v) => setGroup(gi, (g) => { const bags = [...g.bags]; bags[bi] = v; return { bags }; });
+  // each worker's bags always end with one empty box, ready for the next bag
+  const bagBoxes = (g) => (g.bags.length && g.bags[g.bags.length - 1] === '' ? g.bags : [...g.bags, ''])
   const addBag = (gi) => { focusNext.current = `${gi}-${f.groups[gi].bags.length}`; setGroup(gi, (g) => ({ bags: [...g.bags, ''] })); };
   const onKey = (e, gi, bi) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
-    if (bi < f.groups[gi].bags.length - 1) refs.current[`${gi}-${bi + 1}`]?.focus(); else addBag(gi);
+    if (refs.current[`${gi}-${bi + 1}`]) refs.current[`${gi}-${bi + 1}`].focus(); else addBag(gi);
   };
   const addWorker = () => {
     const used = new Set(f.groups.map((g) => g.workerId));
@@ -190,46 +192,58 @@ export default function Harvest({ id, query }) {
           else set('dedMode', v);
         }} />
 
-      {f.groups.map((g, gi) => {
-        const weighed = r2(g.bags.reduce((t, kg) => t + num(kg), 0));
-        const count = g.bags.filter((kg) => num(kg) > 0).length;
-        const w = wageOf(g.workerId);
-        const firstOfWorker = f.groups.findIndex((x) => x.workerId === g.workerId) === gi;
-        return (
-          <Card key={gi} title={`Worker ${gi + 1}`} right={f.groups.length > 1 ? <button type="button" className="v2-link" aria-label={`Remove worker ${gi + 1}`} onClick={() => set('groups', (gs) => gs.filter((_, j) => j !== gi))}>Remove</button> : null}>
-            <Select aria-label={`Worker ${gi + 1} name`} value={g.workerId} onChange={(v) => setGroup(gi, { workerId: v })} options={workers.map((x) => [x.id, x.name])} placeholder="Who picked these?" />
-            <div className="v2-flab">Bag weights (kg). Press Enter for the next bag.</div>
-            <div className="v2-bags">
-              {g.bags.map((kg, bi) => (
-                <input key={bi} className="v2-inp" type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" placeholder={String(bi + 1)}
-                  aria-label={`Worker ${gi + 1} bag ${bi + 1} kg`} value={kg} ref={(el) => { refs.current[`${gi}-${bi}`] = el; }}
-                  onKeyDown={(e) => onKey(e, gi, bi)} onChange={(e) => setBag(gi, bi, e.target.value.replace(/[^0-9.]/g, ''))}
-                  onBlur={() => { if (kg === '' && g.bags.length > 1 && bi < g.bags.length - 1) setGroup(gi, (x) => ({ bags: x.bags.filter((_, j) => j !== bi) })); }} />
-              ))}
-              <button type="button" className="v2-btn sec sm" onClick={() => addBag(gi)}>+ Bag</button>
-            </div>
-            <Row left={`${count} ${count === 1 ? 'bag' : 'bags'} weighed`} right={<strong>{weighed.toFixed(1)} kg</strong>} />
-            {perWorker && (
-              <div className="v2-stack" style={{ gap: 6, borderTop: '1px solid var(--line2)', paddingTop: 8 }}>
-                <strong>Deducted for this worker (kg)</strong>
-                <div className="v2-ded3">
-                  <Field label="Water"><Num aria-label={`Worker ${gi + 1} deducted for water`} value={g.dWater} onChange={(v) => setGroup(gi, { dWater: v })} placeholder="0" /></Field>
-                  <Field label="Bags"><Num aria-label={`Worker ${gi + 1} deducted for bags`} value={g.dBags} onChange={(v) => setGroup(gi, { dBags: v })} placeholder="0" /></Field>
-                  <Field label="Other"><Num aria-label={`Worker ${gi + 1} deducted for other`} value={g.dOther} onChange={(v) => setGroup(gi, { dOther: v })} placeholder="0" /></Field>
+      <Card title="Workers and bags">
+        <div className="v2-hgrid v2-hhead" aria-hidden="true">
+          <span>Worker</span><span>Bags (kg)</span><span className="r">Ded</span><span className="r">Net</span><span />
+        </div>
+        {f.groups.map((g, gi) => {
+          const weighed = r2(g.bags.reduce((t, kg) => t + num(kg), 0));
+          const w = wageOf(g.workerId);
+          const firstOfWorker = f.groups.findIndex((x) => x.workerId === g.workerId) === gi;
+          // per worker: what was typed; one deduction for the delivery: this worker's share of it
+          const ded = perWorker ? gDed(g) : (w && firstOfWorker ? r2(w.grossKg - w.netKg) : 0);
+          const net = perWorker ? r2(Math.max(0, weighed - ded)) : (w && firstOfWorker ? w.netKg : weighed);
+          return (
+            <div key={gi} className="v2-hrow">
+              <div className="v2-hgrid">
+                <Select aria-label={`Worker ${gi + 1} name`} value={g.workerId} onChange={(v) => setGroup(gi, { workerId: v })} options={workers.map((x) => [x.id, x.name])} placeholder="Who?" />
+                <div className="v2-hbags">
+                  {bagBoxes(g).map((kg, bi) => (
+                    <input key={bi} className="v2-inp" type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" placeholder={bi === 0 ? 'kg' : '+'}
+                      aria-label={`Worker ${gi + 1} bag ${bi + 1} kg`} value={kg} ref={(el) => { refs.current[`${gi}-${bi}`] = el; }}
+                      onKeyDown={(e) => onKey(e, gi, bi)} onChange={(e) => setBag(gi, bi, e.target.value.replace(/[^0-9.]/g, ''))}
+                      onBlur={() => { if (kg === '' && bi < g.bags.length - 1) setGroup(gi, (x) => ({ bags: x.bags.filter((_, j) => j !== bi) })); }} />
+                  ))}
                 </div>
-                {num(g.dOther) > 0 && <Field label="What was the other deduction for?"><Text aria-label={`Worker ${gi + 1} other deduction comment`} value={g.dNote} onChange={(v) => setGroup(gi, { dNote: v })} placeholder="Stalks, coarse leaf, short weight…" /></Field>}
+                <span className="r v2-num">{ded ? ded.toFixed(1) : '–'}</span>
+                <span className="r v2-num"><strong>{net.toFixed(1)}</strong>{can.money && w && firstOfWorker && w.wage > 0 && <div className="v2-muted">{inr(w.wage)}</div>}</span>
+                {f.groups.length > 1
+                  ? <button type="button" className="v2-x" aria-label={`Remove worker ${gi + 1}`} onClick={() => set('groups', (gs) => gs.filter((_, j) => j !== gi))}>×</button>
+                  : <span />}
               </div>
-            )}
-            {perWorker && <Row left={`${weighed.toFixed(1)} − ${gDed(g).toFixed(1)}`} right={<span className="v2-big">{r2(Math.max(0, weighed - gDed(g))).toFixed(1)} kg</span>} />}
-            {can.money && w && firstOfWorker && count > 0 && (
-              <Row left={`Wages${w.kgRate ? ` · ${w.netKg.toFixed(1)} kg × ₹${w.kgRate}` : ''}${w.dayWage ? ` · ${w.days} day` : ''}`} right={<strong>{inr(w.wage)}</strong>} />
-            )}
-          </Card>
-        );
-      })}
-      <Btn kind="sec" onClick={addWorker}>+ Add another worker</Btn>
+              {perWorker && (
+                <div className="v2-hded">
+                  <span className="v2-muted">Ded.</span>
+                  <label>Water<Num aria-label={`Worker ${gi + 1} deducted for water`} value={g.dWater} onChange={(v) => setGroup(gi, { dWater: v })} placeholder="0" /></label>
+                  <label>Bags<Num aria-label={`Worker ${gi + 1} deducted for bags`} value={g.dBags} onChange={(v) => setGroup(gi, { dBags: v })} placeholder="0" /></label>
+                  <label>Other<Num aria-label={`Worker ${gi + 1} deducted for other`} value={g.dOther} onChange={(v) => setGroup(gi, { dOther: v })} placeholder="0" /></label>
+                </div>
+              )}
+              {perWorker && num(g.dOther) > 0 && <Text aria-label={`Worker ${gi + 1} other deduction comment`} value={g.dNote} onChange={(v) => setGroup(gi, { dNote: v })} placeholder="What was the other deduction for? Stalks, coarse leaf…" />}
+            </div>
+          );
+        })}
+        <Btn kind="sec" small onClick={addWorker}>+ Add another worker</Btn>
+        <div className="v2-hgrid v2-htot">
+          <span>Total</span>
+          <span>{preview.gross.toFixed(1)} kg<div className="v2-muted" style={{ fontWeight: 400 }}>{shaped.bags.length} {shaped.bags.length === 1 ? 'bag' : 'bags'} weighed</div></span>
+          <span className="r v2-num">{preview.ded ? preview.ded.toFixed(1) : '–'}</span>
+          <span className="r v2-num">{preview.net.toFixed(1)}</span>
+          <span />
+        </div>
+      </Card>
 
-      <Card title={perWorker ? 'Total for this delivery' : 'Agent deduction, once for the whole delivery'}>
+      <Card title={perWorker ? 'Deduction and wages' : 'Agent deduction, once for the whole delivery'}>
         {!perWorker && (
           <div className="v2-cols">
             <Field label="For water (kg)"><Num value={f.waterDed} onChange={(v) => set('waterDed', v)} placeholder="0" /></Field>
@@ -238,12 +252,16 @@ export default function Harvest({ id, query }) {
           </div>
         )}
         {!perWorker && num(f.otherDed) > 0 && <Field label="What was the other deduction for?"><Text value={f.dedNote} onChange={(v) => set('dedNote', v)} placeholder="Stalks, coarse leaf, short weight…" /></Field>}
-        <Row left={`${preview.gross.toFixed(1)} weighed − ${preview.ded.toFixed(1)} deducted`} right={<span className="v2-big">{preview.net.toFixed(1)} kg</span>} />
+        {!perWorker && <Row left={`${preview.gross.toFixed(1)} weighed − ${preview.ded.toFixed(1)} deducted`} right={<span className="v2-big">{preview.net.toFixed(1)} kg</span>} />}
         {preview.ded > 0 && <Muted>Deducted: water {preview.waterDed.toFixed(1)} + bags {preview.bagDed.toFixed(1)}{preview.otherDed ? ` + other ${preview.otherDed.toFixed(1)}` : ''} kg{shaped.dedNote ? ` (${shaped.dedNote})` : ''}</Muted>}
         {!perWorker && shaped.pickers.length > 1 && <Muted>The deduction is shared between the workers by the weight each picked.</Muted>}
         {preview.waterDed > 0 && <Muted>Water deduction is {preview.waterPct.toFixed(1)}% of the weight</Muted>}
         {preview.overDeducted && <div className="v2-tag r">The deduction is more than the weight of the bags.</div>}
-        {can.money && shaped.pickers.length > 1 && <Row left={<strong>Wages for this delivery</strong>} right={<strong>{inr(preview.wages)}</strong>} />}
+        {!preview.ded && perWorker && <Muted>No deduction typed yet. Type it on the line under each worker.</Muted>}
+        {can.money && preview.workers.filter((w) => w.wage > 0).map((w) => (
+          <Row key={w.workerId} left={`${books.nameOf(w.workerId) || 'Worker'}${w.kgRate ? ` · ${w.netKg.toFixed(1)} kg × ₹${w.kgRate}` : ''}${w.dayWage ? ` · ${w.days} day` : ''}`} right={inr(w.wage)} />
+        ))}
+        {can.money && preview.wages > 0 && <Row left={<strong>Wages for this harvest</strong>} right={<strong>{inr(preview.wages)}</strong>} />}
       </Card>
 
       {can.money && (
