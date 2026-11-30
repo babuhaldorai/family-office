@@ -82,8 +82,8 @@ Sample tests: `smoke-sample.js`, `e2e-sample.js` to `e2e-sample-6.js`.
   items, optionally everything else that needs attention).
 
 ## Where things stood (24 Nov 2026)
-- The owner is out of Netlify build credit: every push to `staging` starts a build. Commit but do NOT
-  push until the owner says deploys can resume (commits made then are local until pushed).
+- Netlify build credit is tight: every push to `staging` starts a build (one build covers all
+  commits waiting). The owner said "push it" on 30 Nov 2026; ask before pushing again if unsure.
 - Staging holds the records the owner wants to keep. Next step is going live: see `PRODUCTION.md`.
   The owner is taking two backups first (production old app, and staging) and will say "go".
 - Working on staging: GitHub backup, reminder emails.
