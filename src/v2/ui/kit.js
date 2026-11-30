@@ -1,5 +1,5 @@
 // Small building blocks used by every screen.
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { fmtDate, inr, isDate } from '../core/util';
 import { MODES } from '../core/books';
 
@@ -171,19 +171,38 @@ export function useWide() {
   return wide;
 }
 
-// A table on a computer. On a phone each row becomes its own block with the
-// column names written beside the values, so nothing has to be scrolled sideways.
+// A table on a computer. On a phone, or wherever the table would not fit its
+// box (an iPad on its side, a small laptop window), each row becomes its own block
+// with the column names written beside the values, so nothing is scrolled sideways.
 export function Table({ head, rows, foot, onRow, onDelete, empty = 'Nothing here yet.' }) {
   const wide = useWide();
+  const boxRef = useRef(null);
+  const [avail, setAvail] = useState(0);
+  const [need, setNeed] = useState(0); // width the table needed the last time it did not fit
+  const shape = `${head.length}:${rows.length}`;
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => setAvail(el.clientWidth));
+    ro.observe(el); setAvail(el.clientWidth);
+    return () => ro.disconnect();
+  }, [wide, rows.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { setNeed(0); }, [shape]);
+  // after each draw of the table: if it is wider than its box, remember how wide (only when that changes)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const tw = boxRef.current && boxRef.current.querySelector('.v2-tw');
+    if (tw && tw.scrollWidth > tw.clientWidth + 1 && tw.scrollWidth !== need) setNeed(tw.scrollWidth);
+  });
   if (!rows.length) return <Empty>{empty}</Empty>;
   const label = (h) => (h && typeof h === 'object' ? h.label : h);
-  if (!wide) {
+  if (!wide || (need > 0 && avail < need)) {
     const block = (cells, key, r) => {
       const pairs = cells.map((c, j) => [label(head[j]), c]).slice(1).filter(([, c]) => c !== '' && c !== null && c !== undefined && c !== false);
       const body = (
         <>
           <div className="v2-stk-title">{cells[0]}</div>
-          <div className="v2-stk-grid">{pairs.map(([l, c], k) => <React.Fragment key={k}><span className="v2-stk-l">{l}</span><span className="v2-stk-v">{c}</span></React.Fragment>)}</div>
+          <div className="v2-stk-grid">{pairs.map(([l, c], k) => <div key={k} className="v2-stk-p"><span className="v2-stk-l">{l}</span><span className="v2-stk-v">{c}</span></div>)}</div>
         </>
       );
       return (
@@ -193,10 +212,10 @@ export function Table({ head, rows, foot, onRow, onDelete, empty = 'Nothing here
         </div>
       );
     };
-    return <div>{rows.map((r, i) => block(r.cells, r.key ?? i, r))}{foot && block(foot, 'foot', null)}</div>;
+    return <div ref={boxRef}>{rows.map((r, i) => block(r.cells, r.key ?? i, r))}{foot && block(foot, 'foot', null)}</div>;
   }
   return (
-    <div className="v2-tw">
+    <div ref={boxRef}><div className="v2-tw">
       <table className="v2-table">
         <thead><tr>{head.map((h, i) => <th key={i} className={h.r ? 'r' : ''}>{h.label ?? h}</th>)}{onDelete && <th><span style={{ position: 'absolute', left: -9999 }}>Delete</span></th>}</tr></thead>
         <tbody>
@@ -210,7 +229,7 @@ export function Table({ head, rows, foot, onRow, onDelete, empty = 'Nothing here
           {foot && <tr className="tot">{foot.map((c, j) => <td key={j} className={head[j] && head[j].r ? 'r' : ''}>{c}</td>)}{onDelete && <td />}</tr>}
         </tbody>
       </table>
-    </div>
+    </div></div>
   );
 }
 

@@ -52,6 +52,7 @@ export default function Home() {
         </Card>
       )}
 
+      <div className="v2-flow">
       {can.money && books.attention.length > 0 && (
         <Card title="Needs attention">
           {books.attention.map((a) => (
@@ -122,6 +123,7 @@ export default function Home() {
           <a href={ideaLink(idea)}>See what this is based on</a>
         </Card>
       )}
+      </div>
     </Page>
   );
 }

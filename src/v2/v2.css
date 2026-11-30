@@ -91,7 +91,7 @@
 .v2-tabs button { min-height: 44px; padding: 0 14px; border: 0; background: none; font-weight: 500; color: var(--muted); white-space: nowrap; }
 .v2-tabs button.on { color: var(--green); font-weight: 600; box-shadow: inset 0 -3px 0 var(--green); }
 .v2-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-.v2-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 12px; align-items: start; }
+.v2-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; align-items: start; }
 .v2-opt { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--input); border-radius: 10px; background: var(--card); cursor: pointer; }
 .v2-opt.on { border: 2px solid var(--green); padding: 11px; }
 .v2-opt input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
@@ -189,7 +189,8 @@
 .v2-stk.tot { border-top: 2px solid var(--input); font-weight: 600; }
 .v2 .v2-stk-main { flex: 1; min-width: 0; background: none; border: 0; padding: 0; text-align: left; color: var(--ink); font: inherit; display: block; }
 .v2-stk-title { font-weight: 600; margin-bottom: 4px; }
-.v2-stk-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; font-size: 14px; }
+.v2-stk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 2px 28px; font-size: 14px; }
+.v2-stk-p { display: flex; justify-content: space-between; gap: 12px; min-width: 0; }
 .v2-stk-l { color: var(--muted); }
 .v2-stk-v { text-align: right; font-variant-numeric: tabular-nums; }
 .v2-stk.tot .v2-stk-l { color: var(--ink); }
@@ -245,3 +246,16 @@
 .v2-htot > .v2-num { padding-top: 0; }
 @media (min-width: 700px) { .v2-hgrid { grid-template-columns: 180px minmax(0, 1fr) 64px 72px 28px; } }
 .v2-hgrid .v2-x { width: 22px; height: 40px; padding: 0; font-size: 20px; }
+
+/* Bigger screens use more of their width: laptops, monitors, iPad Pro */
+@media (min-width: 1400px) {
+  .v2-page { max-width: 1480px; }
+  .v2-page.narrow { max-width: 720px; }
+}
+
+/* Home on a wide screen: the boxes flow into two columns instead of one long stretched column */
+.v2-flow { display: flex; flex-direction: column; gap: 12px; }
+@media (min-width: 1200px) {
+  .v2-flow { display: block; column-count: 2; column-gap: 12px; }
+  .v2-flow > * { break-inside: avoid; margin-bottom: 12px; }
+}

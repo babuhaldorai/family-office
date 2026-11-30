@@ -23,6 +23,9 @@ India time. The owner is not a developer; all changes are made by an AI tool.
   test email, AI summary) with shared code in `netlify/lib/`.
 
 ## How the app is built
+- Screen sizes: phone layout (bottom menu) below 900px, side menu from 900px. Pages widen to 1480px
+  (forms 720px) from 1400px. A `Table` that does not fit its box switches to stacked blocks by itself
+  (measured, so it works at any width); Home's boxes flow into two columns from 1200px.
 - `src/v2/core/books.js` is the single calculation every screen reads. Records are stored once;
   every total is derived there, and its self-checks are shown in Settings → Totals check.
   Keep it that way: never store a total.
