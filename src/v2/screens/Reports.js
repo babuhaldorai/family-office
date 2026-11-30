@@ -11,8 +11,10 @@ import { nextHarvests, manureNeeds, manureBuyPlan, pendingWork, summaryForAI, da
 import { aiAccess, AI_DAILY_LIMIT } from '../core/ai';
 import { uid as newId } from '../core/util';
 import { photoBadge } from '../core/photos';
+import { ChartCard, Columns, Lines, Bars, SERIES } from '../ui/Charts';
+import { leafByMonth, moneyByMonth, agentRateByMonth, fieldBars, agentBars, workerBars, costBars, rentBars } from '../core/analytics';
 
-const TABS = [['summary', 'Summary'], ['plan', 'Plan ahead'], ['better', 'Do better'], ['fields', 'Fields'], ['agents', 'Agents'], ['workers', 'Workers'], ['rentals', 'Rentals'], ['entries', 'Every entry']];
+const TABS = [['summary', 'Summary'], ['charts', 'Charts'], ['plan', 'Plan ahead'], ['better', 'Do better'], ['fields', 'Fields'], ['agents', 'Agents'], ['workers', 'Workers'], ['rentals', 'Rentals'], ['entries', 'Every entry']];
 const BIZ = [['all', 'All'], ['tea', 'Tea'], ['rental', 'Rentals'], ['home', 'Homes']];
 
 export default function Reports({ tab = 'summary', query }) {
@@ -25,6 +27,7 @@ export default function Reports({ tab = 'summary', query }) {
       {tab !== 'better' && tab !== 'plan' && <PeriodPicker state={ps} />}
       {tab === 'plan' && <Plan />}
       {tab === 'summary' && <Summary period={ps.period} />}
+      {tab === 'charts' && <ChartsTab period={ps.period} />}
       {tab === 'better' && <Better />}
       {tab === 'fields' && <FieldsTab period={ps.period} />}
       {tab === 'agents' && <AgentsTab period={ps.period} />}
@@ -36,6 +39,104 @@ export default function Reports({ tab = 'summary', query }) {
 }
 
 const mapRows = (m) => [...m.entries()].sort((a, b) => b[1] - a[1]);
+
+// Charts for every dimension: months, money, leaf, fields, agents, workers, rentals.
+const kgF = (v) => `${Math.round(v).toLocaleString('en-IN')} kg`;
+const rateF = (v) => `₹${Number(v).toFixed(2)}`;
+const pctF = (v) => `${Number(v).toFixed(1)}%`;
+const mmF = (v) => `${Math.round(v)} mm`;
+const moneyF = (v) => inr(Math.round(v));
+const barTable = (rows, label, f) => ({ head: [label, { label: 'Value', r: 1 }], rows: rows.map((r) => [r.name, f(r.value)]) });
+const monthTable = (rows, cols) => ({ head: ['Month', ...cols.map(([h]) => ({ label: h, r: 1 }))], rows: rows.map((r) => [r.long, ...cols.map(([, f]) => f(r))]) });
+
+function ChartsTab({ period }) {
+  const { books } = useData();
+  const [biz, setBiz] = useState('all');
+  const d = useMemo(() => ({
+    leaf: leafByMonth(books, period), money: moneyByMonth(books, period, biz), rate: agentRateByMonth(books, period),
+    fields: fieldBars(books, period), agents: agentBars(books, period), workers: workerBars(books, period),
+    costs: costBars(books, period, biz), rent: rentBars(books, period),
+  }), [books, period, biz]);
+  const none = 'Nothing recorded in this period.';
+  const leafDays = d.leaf.some((r) => r.days);
+  const rateSeries = d.rate.series.map((s, i) => ({ ...s, color: SERIES[i] }));
+  return (
+    <>
+      <div className="v2-flab">Money for</div>
+      <Chips label="Money for" options={BIZ} value={biz} onChange={setBiz} />
+      <div className="v2-flab">Money</div>
+      <div className="v2-two">
+        <ChartCard title="Income and costs, by month" note="Deposits and advances are left out: they are money held or lent, not income or cost." empty={d.money.some((r) => r.in || r.out) ? null : none}
+          table={monthTable(d.money, [['Income', (r) => moneyF(r.in)], ['Costs', (r) => moneyF(r.out)]])}>
+          <Columns rows={d.money} format={moneyF} series={[{ key: 'in', name: 'Income', color: SERIES[0], get: (r) => r.in }, { key: 'out', name: 'Costs', color: SERIES[1], get: (r) => r.out }]} />
+        </ChartCard>
+        <ChartCard title="Profit, by month" note="Income less costs in each month. Below the line is a loss." empty={d.money.some((r) => r.profit) ? null : none}
+          table={monthTable(d.money, [['Profit', (r) => moneyF(r.profit)]])}>
+          <Columns rows={d.money} format={moneyF} signed series={[{ key: 'p', name: 'Profit', color: SERIES[0], get: (r) => r.profit }]} />
+        </ChartCard>
+        <ChartCard title="Costs, by type" empty={d.costs.length ? null : none} table={barTable(d.costs, 'Cost', moneyF)}>
+          <Bars rows={d.costs} format={moneyF} />
+        </ChartCard>
+        <ChartCard title="Rent received, by house" empty={d.rent.length ? null : none} table={barTable(d.rent, 'House', moneyF)}>
+          <Bars rows={d.rent} format={moneyF} />
+        </ChartCard>
+      </div>
+
+      <div className="v2-flab">Leaf</div>
+      <div className="v2-two">
+        <ChartCard title="Net kg of leaf, by month" empty={leafDays ? null : none} table={monthTable(d.leaf, [['Net kg', (r) => kgF(r.net)], ['Harvest days', (r) => String(r.days)]])}>
+          <Columns rows={d.leaf} format={kgF} series={[{ key: 'net', name: 'Net kg', color: SERIES[0], get: (r) => r.net }]} />
+        </ChartCard>
+        <ChartCard title="Rain, by month" note="Compare with the leaf chart: a wet month usually means more leaf, and more water deducted." empty={d.leaf.some((r) => r.rain) ? null : 'No rain recorded in this period.'}
+          table={monthTable(d.leaf, [['Rain', (r) => mmF(r.rain)]])}>
+          <Columns rows={d.leaf} format={mmF} series={[{ key: 'rain', name: 'Rain', color: SERIES[0], get: (r) => r.rain }]} />
+        </ChartCard>
+        <ChartCard title="Rate paid by agents, by month (₹ per kg)" empty={rateSeries.length ? null : 'No agent has paid in this period.'}
+          table={{ head: ['Month', ...rateSeries.map((s) => ({ label: s.name, r: 1 }))], rows: d.rate.months.map((m, i) => [m.long, ...rateSeries.map((s) => (s.values[i] == null ? '—' : rateF(s.values[i])))]) }}>
+          <Lines months={d.rate.months} series={rateSeries} format={rateF} />
+        </ChartCard>
+        <ChartCard title="Water deducted, by month (% of weight)" empty={d.leaf.some((r) => r.waterPct != null) ? null : none}
+          table={monthTable(d.leaf, [['Water deducted', (r) => (r.waterPct == null ? '—' : pctF(r.waterPct))]])}>
+          <Lines months={d.leaf} series={[{ key: 'w', name: 'Water deducted', color: SERIES[0], values: d.leaf.map((r) => r.waterPct) }]} format={pctF} />
+        </ChartCard>
+      </div>
+
+      <div className="v2-flab">Fields</div>
+      <div className="v2-two">
+        <ChartCard title="Leaf per acre, by field (net kg)" empty={d.fields.kgPerAcre.length ? null : 'Add the acres of each field to see this.'} table={barTable(d.fields.kgPerAcre, 'Field', kgF)}>
+          <Bars rows={d.fields.kgPerAcre} format={kgF} />
+        </ChartCard>
+        <ChartCard title="Profit, by field" note="Leaf value less wages, field work, manure and other costs of the field." empty={d.fields.profit.length ? null : none} table={barTable(d.fields.profit, 'Field', moneyF)}>
+          <Bars rows={d.fields.profit} format={moneyF} />
+        </ChartCard>
+      </div>
+
+      <div className="v2-flab">Agents</div>
+      <div className="v2-two">
+        <ChartCard title="Leaf sold, by agent (net kg)" empty={d.agents.netKg.length ? null : none} table={barTable(d.agents.netKg, 'Agent', kgF)}>
+          <Bars rows={d.agents.netKg} format={kgF} />
+        </ChartCard>
+        <ChartCard title="Average rate, by agent (₹ per kg)" empty={d.agents.avgRate.length ? null : 'No agent has paid in this period.'} table={barTable(d.agents.avgRate, 'Agent', rateF)}>
+          <Bars rows={d.agents.avgRate} format={rateF} />
+        </ChartCard>
+        <ChartCard title="Water deducted, by agent (% of weight)" empty={d.agents.waterPct.length ? null : none} table={barTable(d.agents.waterPct, 'Agent', pctF)}>
+          <Bars rows={d.agents.waterPct} format={pctF} />
+        </ChartCard>
+      </div>
+
+      <div className="v2-flab">Workers</div>
+      <div className="v2-two">
+        <ChartCard title="Leaf picked, by worker (net kg)" empty={d.workers.netKg.length ? null : none} table={barTable(d.workers.netKg, 'Worker', kgF)}>
+          <Bars rows={d.workers.netKg} format={kgF} />
+        </ChartCard>
+        <ChartCard title="Wages earned, by worker" empty={d.workers.earned.length ? null : none} table={barTable(d.workers.earned, 'Worker', moneyF)}>
+          <Bars rows={d.workers.earned} format={moneyF} />
+        </ChartCard>
+      </div>
+      <Muted>Tap or point at a bar for its numbers. “Table” on each chart shows the same numbers as a table.</Muted>
+    </>
+  );
+}
 
 function Summary({ period }) {
   const { books } = useData();

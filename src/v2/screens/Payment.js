@@ -148,7 +148,9 @@ export default function Payment({ query }) {
   if (query.entry && !existing) return <Page title="Payment" backTo="/reports/entries"><Card><Muted>This payment is not there any more. It may be in the recycle bin.</Muted></Card></Page>;
 
   return (
-    <Page title={existing ? 'Edit payment' : 'Record a payment'} narrow backTo={query.from === 'tea' ? '/tea/payments' : '/'}>
+    <Page title={existing ? 'Edit payment' : 'Record a payment'} backTo={query.from === 'tea' ? '/tea/payments' : '/'}>
+      <div className="v2-form2">
+        <div className="v2-stack">
       {!existing && (<>
         <div className="v2-flab">Who is it with?</div>
         <Chips label="Who is it with" options={TYPES} value={f.type} onChange={(v) => reset({ type: v, partyId: '', billId: '', kind: v === 'agent' ? 'tea_sale' : v === 'worker' ? 'wages' : v === 'tenant' ? 'rent' : v === 'other' ? 'misc' : '' })} />
@@ -250,6 +252,8 @@ export default function Payment({ query }) {
         </Card>
       </>)}
 
+        </div>
+        <div className="v2-stack">
       <Card>
         <Field label={`Amount actually ${verb} (₹)`}><Num big value={amountText} onChange={(v) => { set('amount', v); set('touched', true); }} placeholder="0" /></Field>
         {expected != null && amountText !== '' && differs && (<>
@@ -282,6 +286,8 @@ export default function Payment({ query }) {
       <Btn block onClick={save}>{existing ? 'Save changes' : 'Save payment'}</Btn>
       {existing && <Btn kind="danger" block onClick={remove}>Delete this payment</Btn>}
       {existing && <Muted>{existing.imported || existing.wasImported ? 'Brought in from the old app. ' : ''}{existing.updatedAt ? `Last changed ${fmtDate(String(existing.updatedAt).slice(0, 10))}${existing.updatedBy ? ' by ' + existing.updatedBy : ''}. ` : ''}Earlier versions are kept in <a href={href('/settings/history')}>History of changes</a>.</Muted>}
+        </div>
+      </div>
     </Page>
   );
 }

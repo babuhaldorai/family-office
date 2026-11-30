@@ -227,13 +227,21 @@
 .v2 { box-sizing: border-box; padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 .v2-center { padding-top: calc(24px + env(safe-area-inset-top)); }
 
-/* Harvest: one row per worker — name | bag boxes | deduction | net | remove */
-.v2-hgrid { display: grid; grid-template-columns: minmax(0, 1fr) 96px 32px 46px 22px; gap: 4px; align-items: start; }
-@media (min-width: 420px) { .v2-hgrid { grid-template-columns: minmax(0, 1fr) minmax(96px, 1.4fr) 36px 50px 24px; } }
-.v2-hgrid .r { text-align: right; }
-.v2-hgrid > .v2-num { padding-top: 10px; font-variant-numeric: tabular-nums; }
+/* Harvest: one row per worker. The layout follows the width of the card, not the screen:
+   narrow:  name | bag boxes | ded | net | ×, with water / bags / other on a line underneath
+   wide:    name | bag boxes | water | bags | other | ded | net | ×  (one line, like a spreadsheet) */
+.v2-hwrap { container-type: inline-size; display: flex; flex-direction: column; gap: 0; }
+.v2-hr { display: grid; gap: 6px 4px; align-items: start;
+  grid-template-columns: minmax(0, 1fr) 96px 32px 46px 22px;
+  grid-template-areas: "n b d t x" "s s s s s" "c c c c c"; }
+.v2-hr.noded { grid-template-areas: "n b d t x" "c c c c c"; }
+.v2-hr > .a-n { grid-area: n; min-width: 0; } .v2-hr > .a-b { grid-area: b; } .v2-hr > .a-s { grid-area: s; }
+.v2-hr > .a-d { grid-area: d; } .v2-hr > .a-t { grid-area: t; } .v2-hr > .a-x { grid-area: x; } .v2-hr > .a-c { grid-area: c; }
+.v2-hr .r { text-align: right; }
+.v2-hr > .v2-num { padding-top: 10px; font-variant-numeric: tabular-nums; }
 .v2-hhead { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; padding-bottom: 4px; border-bottom: 1px solid var(--line2); }
-.v2-hrow { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line2); }
+.v2-hhead .a-s, .v2-htot .a-s { display: none; }
+.v2-hrow { padding: 8px 0; border-bottom: 1px solid var(--line2); }
 .v2 .v2-hrow select.v2-inp { min-height: 40px; padding: 4px 2px; font-size: 15px; }
 .v2-hbags { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
 .v2 .v2-hbags .v2-inp { min-height: 40px; padding: 4px 1px; text-align: center; }
@@ -241,11 +249,22 @@
 .v2-hded { display: flex; gap: 6px; align-items: center; }
 .v2-hded label { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); flex: 1; min-width: 0; }
 .v2 .v2-hded .v2-inp { min-height: 36px; padding: 4px 6px; text-align: center; }
-.v2-htot { padding-top: 10px; border-top: 2px solid var(--input); font-weight: 600; }
-.v2-htot > span:nth-child(2) { grid-column: 2; padding-top: 0; }
+.v2-htot { padding-top: 10px; margin-top: 8px; border-top: 2px solid var(--input); font-weight: 600; }
 .v2-htot > .v2-num { padding-top: 0; }
-@media (min-width: 700px) { .v2-hgrid { grid-template-columns: 180px minmax(0, 1fr) 64px 72px 28px; } }
-.v2-hgrid .v2-x { width: 22px; height: 40px; padding: 0; font-size: 20px; }
+.v2-hr .v2-x { width: 22px; height: 40px; padding: 0; font-size: 20px; }
+@container (min-width: 420px) {
+  .v2-hr { grid-template-columns: minmax(0, 1fr) minmax(96px, 1.4fr) 36px 50px 24px; }
+}
+@container (min-width: 700px) {
+  .v2-hr { grid-template-columns: minmax(120px, 170px) minmax(0, 1fr) 216px 52px 72px 26px; grid-template-areas: "n b s d t x" "c c c c c c"; }
+  .v2-hr.noded { grid-template-columns: minmax(120px, 170px) minmax(0, 1fr) 52px 72px 26px; grid-template-areas: "n b d t x" "c c c c c"; }
+  .v2-hbags { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); }
+  .v2-hded { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .v2-hded .ph { display: none; }
+  .v2 .v2-hded .v2-inp { min-height: 40px; }
+  .v2-hhead .a-s, .v2-htot .a-s { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; text-align: center; }
+}
+
 
 /* Bigger screens use more of their width: laptops, monitors, iPad Pro */
 @media (min-width: 1400px) {
@@ -258,4 +277,30 @@
 @media (min-width: 1200px) {
   .v2-flow { display: block; column-count: 2; column-gap: 12px; }
   .v2-flow > * { break-inside: avoid; margin-bottom: 12px; }
+}
+
+/* Charts (Reports → Charts) */
+.v2-chart { position: relative; width: 100%; min-width: 0; }
+.v2-chart svg { display: block; overflow: visible; }
+.v2-chart svg:focus { outline: none; }
+.v2-chart rect[tabindex]:focus { outline: none; stroke: var(--ink); stroke-width: 1; }
+.v2-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--ink); margin-bottom: 6px; }
+.v2-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.v2-ctip { position: absolute; top: 0; min-width: 150px; max-width: 230px; width: max-content; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.12); padding: 8px 10px; font-size: 13px; pointer-events: none; z-index: 5; }
+.v2-ctip-t { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+.v2-ctip-row { display: flex; align-items: center; gap: 6px; }
+.v2-ctip-row strong { font-variant-numeric: tabular-nums; color: var(--ink); }
+.v2-ctip-row span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-hbarlist { display: flex; flex-direction: column; gap: 8px; }
+.v2-hbar { display: grid; grid-template-columns: minmax(70px, 34%) minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 14px; }
+.v2-hbar-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.v2-hbar-t { height: 14px; display: block; }
+.v2-hbar-t span { display: block; height: 100%; border-radius: 0 4px 4px 0; }
+.v2-hbar-v { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink); text-align: right; }
+
+/* Forms that use the whole screen on an iPad or computer: two columns side by side */
+.v2-top4, .v2-form2 { display: flex; flex-direction: column; gap: 12px; }
+@media (min-width: 1100px) {
+  .v2-top4 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .v2-form2 { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 }
