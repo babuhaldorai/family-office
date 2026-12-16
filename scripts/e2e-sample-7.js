@@ -58,6 +58,18 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); console.log(
   await page.getByRole('button', { name: 'For each worker' }).click();
   assert(await y('Worker 1 deducted for water') > await y('Worker 1 bag 1 kg') + 30, 'on a phone the water / bags / other line is under the worker');
   assert(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, 'and nothing runs off the phone screen');
+  // Reports → Wage what-if: what ₹7 would cost, and the other proposals
+  await page.goto('http://localhost:4173/#/reports/whatif'); await page.waitForSelector('.v2-h');
+  t = await text();
+  assert(/IF YOU SAY YES TO ₹7/i.test(t) && /More in wages a year\s*₹[\d,]+/.test(t), 'what-if starts at the usual rate + ₹1 (₹7) and shows the yearly cost');
+  for (const name of ['Meet halfway', 'clean leaf', 'a day', 'busy months', 'regular work', 'when the agent pays']) assert(new RegExp(name).test(t), `proposal listed: ${name}`);
+  assert(/We can offer/.test(t) && !/That adds about ₹0 a year/.test(t), 'the suggested offer is one the workers would actually get something from');
+  const yesYear = async () => Number((await text()).match(/More in wages a year\s*₹([\d,]+)/)[1].replace(/,/g, ''));
+  const at7 = await yesYear();
+  await page.getByLabel('Rate asked').fill('8'); await page.waitForTimeout(200);
+  assert(/IF YOU SAY YES TO ₹8/i.test(await text()) && Math.abs(await yesYear() - 2 * at7) < at7 * 0.05, 'asking ₹8 costs about twice as much as ₹7');
+  assert(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, 'the what-if page fits the phone screen');
+
   assert(!errs.length, 'no page errors ' + errs.join(' | '));
   await browser.close(); console.log('ALL PASSED');
 })().catch((e) => { console.log(e.message.slice(0, 700)); process.exit(1); });

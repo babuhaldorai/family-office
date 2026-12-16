@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useData } from '../data/DataContext';
-import { Page, Card, Row, Tag, Money, Tabs, Table, Select, Muted, Chips, BarRow, Text, Btn, useWide, go, href, download } from '../ui/kit';
+import { Page, Card, Row, Tag, Money, Tabs, Table, Select, Muted, Chips, BarRow, Text, Num, Field, Btn, useWide, go, href, download } from '../ui/kit';
 import { usePeriod, PeriodPicker } from '../ui/Period';
 import { inr, inRange, sum, fmtDate, fmtMonth, r2 } from '../core/util';
 import { MODE_LABEL, DIFF_LABEL } from '../core/books';
@@ -12,9 +12,10 @@ import { aiAccess, AI_DAILY_LIMIT } from '../core/ai';
 import { uid as newId } from '../core/util';
 import { photoBadge } from '../core/photos';
 import { ChartCard, Columns, Lines, Bars, SERIES } from '../ui/Charts';
+import { wageWhatIf } from '../core/whatif';
 import { leafByMonth, moneyByMonth, agentRateByMonth, fieldBars, agentBars, workerBars, costBars, rentBars } from '../core/analytics';
 
-const TABS = [['summary', 'Summary'], ['charts', 'Charts'], ['plan', 'Plan ahead'], ['better', 'Do better'], ['fields', 'Fields'], ['agents', 'Agents'], ['workers', 'Workers'], ['rentals', 'Rentals'], ['entries', 'Every entry']];
+const TABS = [['summary', 'Summary'], ['charts', 'Charts'], ['plan', 'Plan ahead'], ['whatif', 'Wage what-if'], ['better', 'Do better'], ['fields', 'Fields'], ['agents', 'Agents'], ['workers', 'Workers'], ['rentals', 'Rentals'], ['entries', 'Every entry']];
 const BIZ = [['all', 'All'], ['tea', 'Tea'], ['rental', 'Rentals'], ['home', 'Homes']];
 
 export default function Reports({ tab = 'summary', query }) {
@@ -28,6 +29,7 @@ export default function Reports({ tab = 'summary', query }) {
       {tab === 'plan' && <Plan />}
       {tab === 'summary' && <Summary period={ps.period} />}
       {tab === 'charts' && <ChartsTab period={ps.period} />}
+      {tab === 'whatif' && <WageWhatIf period={ps.period} />}
       {tab === 'better' && <Better />}
       {tab === 'fields' && <FieldsTab period={ps.period} />}
       {tab === 'agents' && <AgentsTab period={ps.period} />}
@@ -134,6 +136,73 @@ function ChartsTab({ period }) {
         </ChartCard>
       </div>
       <Muted>Tap or point at a bar for its numbers. “Table” on each chart shows the same numbers as a table.</Muted>
+    </>
+  );
+}
+
+// "The workers are asking for ₹7 a kg": what it costs, and what else to offer,
+// all worked out from the harvests in the chosen period.
+function WageWhatIf({ period }) {
+  const { books } = useData();
+  const [rate, setRate] = useState('');
+  const [threshold, setThreshold] = useState('');
+  const [bonus, setBonus] = useState('300');
+  const [minDays, setMinDays] = useState('');
+  const w = useMemo(() => wageWhatIf(books, period, { rate: Number(rate) || 0, threshold: Number(threshold) || 0, bonus: bonus === '' ? 0 : Number(bonus), minDays: Number(minDays) || 0 }),
+    [books, period, rate, threshold, bonus, minDays]);
+  if (!w) return <Card title="Wage what-if"><Muted>No harvest paid by the kg in this period. Choose a longer period above, for example “Last year” or “All”.</Muted></Card>;
+  const rs = (v) => inr(Math.round(v));
+  const y = w.yes;
+  // the cheapest offer that actually gives the workers something
+  const cheapest = w.options.filter((o) => o.key !== 'yes' && !o.nobody).sort((a, b) => a.extraYear - b.extraYear)[0];
+  return (
+    <>
+      <Card title="The question">
+        <div className="v2-cols">
+          <Field label="Rate the workers are asking for (₹ a kg)"><Num aria-label="Rate asked" value={rate} onChange={setRate} placeholder={String(w.asked)} /></Field>
+          <Field label="Daily target for “above the target” (kg)"><Num aria-label="Daily target" value={threshold} onChange={setThreshold} placeholder={String(w.typicalDayKg)} /></Field>
+          <Field label="Attendance bonus (₹ a month)"><Num aria-label="Attendance bonus" value={bonus} onChange={setBonus} /></Field>
+          <Field label="Days worked to earn the bonus"><Num aria-label="Days for the bonus" value={minDays} onChange={setMinDays} placeholder={String(w.typicalDays)} /></Field>
+        </div>
+        <Muted>The daily target and bonus days start at a typical worker's day ({w.typicalDayKg} kg) and month ({w.typicalDays} harvest {w.typicalDays === 1 ? 'day' : 'days'}) in your records; change them to try others.</Muted>
+        <Muted>Worked out from the {w.kg.toLocaleString('en-IN')} kg picked between {fmtDate(w.period.from)} and {fmtDate(w.period.to)}. “A year” assumes the same pace for twelve months.</Muted>
+      </Card>
+
+      <div className="v2-tiles v2-tiles4">
+        <div className="v2-tile"><span className="v2-tile-l">Usual rate now</span><span className="v2-tile-v">₹{w.usualRate} a kg</span></div>
+        <div className="v2-tile"><span className="v2-tile-l">Wages paid in this period</span><span className="v2-tile-v">{rs(w.wagesNow)}</span></div>
+        <div className="v2-tile"><span className="v2-tile-l">Agents paid on average</span><span className="v2-tile-v">{w.agentAvg ? `₹${w.agentAvg.toFixed(2)} a kg` : '—'}</span></div>
+        <div className="v2-tile hl"><span className="v2-tile-l">Wages as a share of the agent price</span><span className="v2-tile-v">{w.share != null ? `${w.share.toFixed(0)}%` : '—'}</span></div>
+      </div>
+
+      <Card title={`If you say yes to ₹${w.asked}`}>
+        <div className="v2-tiles v2-tiles-yes">
+          <div className="v2-tile soft"><span className="v2-tile-l">More in wages a year</span><span className="v2-tile-v">{rs(y.extraYear)}</span></div>
+          <div className="v2-tile soft"><span className="v2-tile-l">More for each worker a month</span><span className="v2-tile-v">{rs(y.perWorkerMonth)}</span></div>
+          <div className="v2-tile soft hl"><span className="v2-tile-l">Tea profit in this period</span><span className="v2-tile-v">{rs(w.profit)} → {rs(y.profitAfter)}</span></div>
+        </div>
+        {y.share != null && <Row left="Wages would be this share of what the agent pays" right={`${w.share.toFixed(0)}% → ${y.share.toFixed(0)}%`} />}
+        {w.agentRiseNeeded != null && <Row left="For it to cost you nothing, the agents would have to pay this much more" right={`₹${w.agentRiseNeeded.toFixed(2)} a kg`} />}
+        <Table head={['Worker', { label: 'Kg', r: 1 }, { label: 'Days', r: 1 }, { label: 'Kg a day', r: 1 }, { label: 'Earned now', r: 1 }, { label: `At ₹${w.asked}`, r: 1 }, { label: 'More a month', r: 1 }]}
+          rows={w.perWorker.map((p) => ({ key: p.id, cells: [p.name, p.kg.toFixed(1), String(p.days), p.kgPerDay.toFixed(1), rs(p.now), rs(p.then), rs(p.extraMonth)] }))} />
+      </Card>
+
+      <Card title="Other proposals" right={<span className="v2-muted">cheapest first after “yes”</span>}>
+        <Table head={['Proposal', 'What the workers get', { label: 'More a year', r: 1 }, { label: 'Saves you, against “yes”', r: 1 }, 'Why it may suit']}
+          rows={[y, ...w.options.filter((o) => o.key !== 'yes').sort((a, b) => a.extraYear - b.extraYear)].map((o) => ({
+            key: o.key, cells: [<strong>{o.title}</strong>, o.gets, rs(o.extraYear), o.key === 'yes' ? '—' : rs(y.extraYear - o.extraYear), o.note],
+          }))} />
+      </Card>
+
+      <Card tint eyebrow title="What you could tell them">
+        <ul className="v2-talk">
+          <li>Today you earn ₹{w.usualRate} on every kg after the agent's deduction{w.share != null ? `, which is about ${w.share.toFixed(0)}% of what the agent pays us` : ''}.</li>
+          <li>₹{w.asked} for everyone would add about {rs(y.extraYear)} a year in wages, about {rs(y.perWorkerMonth)} more for each of you a month{w.agentRiseNeeded != null ? `, while the agents pay us the same. They would have to pay ₹${w.agentRiseNeeded.toFixed(2)} more a kg to cover it` : ''}.</li>
+          {cheapest && <li>We can offer {cheapest.title.charAt(0).toLowerCase() + cheapest.title.slice(1)} now: {cheapest.gets.charAt(0).toLowerCase() + cheapest.gets.slice(1)}. That adds about {rs(cheapest.extraYear)} a year.</li>}
+          <li>We can look at the rate again when the agents' price goes up, or after the next season.</li>
+        </ul>
+        <Muted>These are suggestions from your own numbers; you decide what to offer.</Muted>
+      </Card>
     </>
   );
 }
