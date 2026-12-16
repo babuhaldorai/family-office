@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useData } from '../data/DataContext';
-import { Page, Card, Row, Tag, Money, Tabs, Table, Select, Muted, Chips, BarRow, Text, Num, Field, Btn, useWide, go, href, download } from '../ui/kit';
+import { Card, Row, Tag, Money, Table, Select, Muted, Chips, BarRow, Text, Num, Field, Btn, useWide, go, href, download } from '../ui/kit';
 import { usePeriod, PeriodPicker } from '../ui/Period';
 import { inr, inRange, sum, fmtDate, fmtMonth, r2 } from '../core/util';
 import { MODE_LABEL, DIFF_LABEL } from '../core/books';
@@ -15,28 +15,26 @@ import { ChartCard, Columns, Lines, Bars, SERIES } from '../ui/Charts';
 import { wageWhatIf } from '../core/whatif';
 import { leafByMonth, moneyByMonth, agentRateByMonth, fieldBars, agentBars, workerBars, costBars, rentBars } from '../core/analytics';
 
-const TABS = [['summary', 'Summary'], ['charts', 'Charts'], ['plan', 'Plan ahead'], ['whatif', 'Wage what-if'], ['better', 'Do better'], ['fields', 'Fields'], ['agents', 'Agents'], ['workers', 'Workers'], ['rentals', 'Rentals'], ['entries', 'Every entry']];
+const TABS = [['summary', 'Summary'], ['charts', 'Charts'], ['fields', 'Fields'], ['agents', 'Agents'], ['workers', 'Workers'], ['rentals', 'Rentals']];
 const BIZ = [['all', 'All'], ['tea', 'Tea'], ['rental', 'Rentals'], ['home', 'Homes']];
 
-export default function Reports({ tab = 'summary', query }) {
-  const { can, today } = useData();
+// Overview → Reports. "All entries" is its own tab on Overview; Plan ahead and
+// Do better are on Insights.
+export function ReportsBody({ tab, query = {} }) {
+  const { today } = useData();
   const ps = usePeriod(today, query.all ? 'all' : 'year');
-  if (!can.money) return <Page title="Reports"><Card><Muted>Reports are not available for your access level.</Muted></Card></Page>;
+  const shown = TABS.some(([k]) => k === tab) ? tab : 'summary';
   return (
-    <Page title="Reports">
-      <Tabs tabs={TABS} value={tab} onChange={(t) => go('/reports/' + t)} />
-      {tab !== 'better' && tab !== 'plan' && <PeriodPicker state={ps} />}
-      {tab === 'plan' && <Plan />}
-      {tab === 'summary' && <Summary period={ps.period} />}
-      {tab === 'charts' && <ChartsTab period={ps.period} />}
-      {tab === 'whatif' && <WageWhatIf period={ps.period} />}
-      {tab === 'better' && <Better />}
-      {tab === 'fields' && <FieldsTab period={ps.period} />}
-      {tab === 'agents' && <AgentsTab period={ps.period} />}
-      {tab === 'workers' && <WorkersTab period={ps.period} />}
-      {tab === 'rentals' && <RentalsTab period={ps.period} />}
-      {tab === 'entries' && <Entries period={ps.period} query={query} />}
-    </Page>
+    <>
+      <Chips small scroll label="Report" options={TABS} value={shown} onChange={(t) => go('/reports/' + t)} />
+      <PeriodPicker state={ps} />
+      {shown === 'summary' && <Summary period={ps.period} />}
+      {shown === 'charts' && <ChartsTab period={ps.period} />}
+      {shown === 'fields' && <FieldsTab period={ps.period} />}
+      {shown === 'agents' && <AgentsTab period={ps.period} />}
+      {shown === 'workers' && <WorkersTab period={ps.period} />}
+      {shown === 'rentals' && <RentalsTab period={ps.period} />}
+    </>
   );
 }
 
@@ -51,9 +49,10 @@ const moneyF = (v) => inr(Math.round(v));
 const barTable = (rows, label, f) => ({ head: [label, { label: 'Value', r: 1 }], rows: rows.map((r) => [r.name, f(r.value)]) });
 const monthTable = (rows, cols) => ({ head: ['Month', ...cols.map(([h]) => ({ label: h, r: 1 }))], rows: rows.map((r) => [r.long, ...cols.map(([, f]) => f(r))]) });
 
-function ChartsTab({ period }) {
+export function ChartsTab({ period, teaOnly }) {
   const { books } = useData();
-  const [biz, setBiz] = useState('all');
+  const [pick, setBiz] = useState('all');
+  const biz = teaOnly ? 'tea' : pick;
   const d = useMemo(() => ({
     leaf: leafByMonth(books, period), money: moneyByMonth(books, period, biz), rate: agentRateByMonth(books, period),
     fields: fieldBars(books, period), agents: agentBars(books, period), workers: workerBars(books, period),
@@ -64,8 +63,8 @@ function ChartsTab({ period }) {
   const rateSeries = d.rate.series.map((s, i) => ({ ...s, color: SERIES[i] }));
   return (
     <>
-      <div className="v2-flab">Money for</div>
-      <Chips label="Money for" options={BIZ} value={biz} onChange={setBiz} />
+      {!teaOnly && <div className="v2-flab">Money for</div>}
+      {!teaOnly && <Chips label="Money for" options={BIZ} value={biz} onChange={setBiz} />}
       <div className="v2-flab">Money</div>
       <div className="v2-two">
         <ChartCard title="Income and costs, by month" note="Deposits and advances are left out: they are money held or lent, not income or cost." empty={d.money.some((r) => r.in || r.out) ? null : none}
@@ -79,9 +78,11 @@ function ChartsTab({ period }) {
         <ChartCard title="Costs, by type" empty={d.costs.length ? null : none} table={barTable(d.costs, 'Cost', moneyF)}>
           <Bars rows={d.costs} format={moneyF} />
         </ChartCard>
+        {!teaOnly && (
         <ChartCard title="Rent received, by house" empty={d.rent.length ? null : none} table={barTable(d.rent, 'House', moneyF)}>
           <Bars rows={d.rent} format={moneyF} />
         </ChartCard>
+        )}
       </div>
 
       <div className="v2-flab">Leaf</div>
@@ -138,6 +139,13 @@ function ChartsTab({ period }) {
       <Muted>Tap or point at a bar for its numbers. “Table” on each chart shows the same numbers as a table.</Muted>
     </>
   );
+}
+
+// Insights → Wage what-if, with its own period (this year to start).
+export function WageWhatIfTab() {
+  const { today } = useData();
+  const ps = usePeriod(today, 'year');
+  return (<><PeriodPicker state={ps} /><WageWhatIf period={ps.period} /></>);
 }
 
 // "The workers are asking for ₹7 a kg": what it costs, and what else to offer,
@@ -225,7 +233,7 @@ function Summary({ period }) {
     const gross = sum(ds, (d) => d.gross);
     return { kgs, avgRate: sum(rated, (d) => d.net) > 0 ? sum(rated, (d) => d.value) / sum(rated, (d) => d.net) : null, wages: kgs ? sum(ds, (d) => d.wages) / kgs : null, other: kgs ? (t.regular - (t.expense.get('Worker wages') || 0)) / kgs : null, dedPct: gross ? (sum(ds, (d) => d.ded) / gross) * 100 : null };
   }, [books, period]);
-  const entriesLink = (extra) => href('/reports/entries', extra);
+  const entriesLink = (extra) => href('/overview/entries', extra);
   return (
     <>
       <Chips small scroll label="Business" options={BIZ} value={biz} onChange={setBiz} />
@@ -254,7 +262,7 @@ function Summary({ period }) {
           {p.depositsIn > 0 && <Row left="Deposits and advances received, to be returned" right={<Money v={p.depositsIn} sign />} />}
           {p.depositsOut > 0 && <Row left="Deposits and advances returned" right={<Money v={-p.depositsOut} />} />}
           <Row left={<strong>Left (cash) = money in − money out</strong>} right={<strong><Money v={p.cashNet} /></strong>} />
-          <Muted>{p.bridgeOk ? 'These lines add up exactly.' : 'These lines do not add up. Open Settings → Totals check.'}</Muted>
+          <Muted>{p.bridgeOk ? 'These lines add up exactly.' : 'These lines do not add up. Open Admin → Totals check.'}</Muted>
         </Card>
         <Card title="Money in and out, by month">
           {months.length === 0 ? <Muted>Nothing in this period.</Muted> : (
@@ -295,14 +303,14 @@ function Summary({ period }) {
         <Table head={['Person', { label: 'Cash', r: 1 }, { label: 'UPI', r: 1 }, { label: 'Bank', r: 1 }, { label: 'Cheque', r: 1 }, { label: 'Not recorded', r: 1 }, { label: 'Paid out', r: 1 }, { label: 'Received', r: 1 }]}
           rows={handlers.map((h) => ({ key: h.name, cells: [h.name, inr(h.cash), inr(h.upi), inr(h.bank), inr(h.cheque), inr(h.other), inr(h.out), inr(h.in)] }))}
           foot={['Total', inr(sum(handlers, (h) => h.cash)), inr(sum(handlers, (h) => h.upi)), inr(sum(handlers, (h) => h.bank)), inr(sum(handlers, (h) => h.cheque)), inr(sum(handlers, (h) => h.other)), inr(sum(handlers, (h) => h.out)), inr(sum(handlers, (h) => h.in))]}
-          onRow={(r) => go('/reports/entries', { by: r.key })} />
+          onRow={(r) => go('/overview/entries', { by: r.key })} />
       </Card>
     </>
   );
 }
 
 // The AI summary. The server decides whether it may run; this only explains.
-function AiSummary() {
+export function AiSummary() {
   const { raw, user, today, demo, say } = useData();
   const find = (id) => (raw.settings || []).find((x) => x.id === id) || null;
   const access = aiAccess(find('ai'), find('aiUsage'), user?.uid, today);
@@ -329,34 +337,33 @@ function AiSummary() {
   };
   const shown = latest && latest.status === 'done' ? latest : null;
   return (
-    <Card title="AI summary" right={access.ok ? <Tag kind="g">{access.left} of {AI_DAILY_LIMIT} left today</Tag> : null}>
+    <Card title="✨ AI recommendations" right={access.ok ? <Btn small disabled={!!waiting} onClick={ask}>{waiting ? 'Thinking…' : '✨ Get recommendations'}</Btn> : null}>
       {!access.ok && <Muted>{access.why}</Muted>}
-      {access.ok && <Btn disabled={!!waiting} onClick={ask}>{waiting ? 'Writing the summary… this can take a minute' : 'Write an AI summary of my business'}</Btn>}
+      {access.ok && !shown && !waiting && <Muted>Sends a summary of your figures (no names of workers, tenants or agents) to Claude for a plain-English summary and next steps. {access.left} of {AI_DAILY_LIMIT} left today.</Muted>}
+      {waiting && <Muted>Writing the recommendations… this can take a minute.</Muted>}
       {latest && latest.status === 'error' && (!waiting) && <div className="v2-tag r" style={{ whiteSpace: 'normal' }}>{latest.error}</div>}
       {shown && (
         <>
-          <Muted>Written {fmtDate(shown.date)} for {shown.by}{shown.cutOff ? '. It was cut short by the length limit.' : ''}</Muted>
-          <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>
+          <div className="v2-ai">
             {String(shown.text).split('\n').map((line, i) => (/^[A-Z][^-]*$/.test(line.trim()) && line.trim().length < 40 ? <strong key={i} style={{ display: 'block', marginTop: i ? 12 : 0 }}>{line.trim()}</strong> : <div key={i}>{line}</div>))}
           </div>
-          <Muted>An AI wrote this from your figures. It can be wrong; check anything important against the entries before acting on it.</Muted>
+          <Muted>Written {fmtDate(shown.date)} for {shown.by}{shown.cutOff ? '. It was cut short by the length limit' : ''}{access.ok ? ` · ${access.left} of ${AI_DAILY_LIMIT} left today` : ''}. An AI wrote this from your figures and can be wrong; check anything important before acting on it.</Muted>
         </>
       )}
     </Card>
   );
 }
 
-function Better() {
+export function Better() {
   const { books, say } = useData();
   const [area, setArea] = useState('all');
   const tips = useMemo(() => doBetter(books), [books]);
   const shown = tips.filter((t) => area === 'all' || t.area === area || t.area === 'all');
-  const link = (t) => (t.link?.field ? href('/field/' + t.link.field) : t.link?.property ? href('/property/' + t.link.property) : t.link?.entries ? href('/reports/entries', t.link.entries) : t.link?.tab ? href('/reports/' + t.link.tab) : null);
+  const link = (t) => (t.link?.field ? href('/field/' + t.link.field) : t.link?.property ? href('/property/' + t.link.property) : t.link?.entries ? href('/overview/entries', t.link.entries) : t.link?.tab ? href('/reports/' + t.link.tab) : null);
   return (
     <>
       <Chips small label="Area" options={BIZ.filter(([k]) => k !== 'home')} value={area} onChange={setArea} />
       <Muted>Worked out from your own entries, sorted by how much each could be worth in a year. The rupee figures are rough estimates.</Muted>
-      <AiSummary />
       <Card title="Or take it to any AI yourself, free">
         <Muted>This copies a summary of your figures (fields, agents, costs, rentals, what the app flags) with a set of questions. Paste it into any AI assistant you already use. Names of workers, tenants and agents are left out. Nothing is sent anywhere by the app.</Muted>
         <Btn kind="sec" onClick={async () => { const text = summaryForAI(books); try { await navigator.clipboard.writeText(text); say('Copied. Paste it into an AI assistant.'); } catch (e) { download('summary-for-ai.txt', text, 'text/plain;charset=utf-8'); say('Saved as a file instead (copying was not allowed).'); } }}>Copy the summary and questions</Btn>
@@ -374,7 +381,7 @@ function Better() {
   );
 }
 
-function Plan() {
+export function Plan() {
   const { books } = useData();
   const pending = useMemo(() => pendingWork(books), [books]);
   const harvests = useMemo(() => nextHarvests(books), [books]);
@@ -469,7 +476,7 @@ function AgentsTab({ period }) {
         <Table head={['Agent', { label: 'Deliveries', r: 1 }, { label: 'Net kg', r: 1 }, { label: 'Average rate', r: 1 }, { label: 'Value', r: 1 }, { label: 'Deducted', r: 1 }, { label: 'Of which water', r: 1 }, { label: 'Days to pay', r: 1 }, { label: 'Still owes (all time)', r: 1 }]}
           rows={rows.map((a) => ({ key: a.id, cells: [a.name, a.deliveries, a.netKg.toFixed(1), a.avgRate != null ? `₹${a.avgRate.toFixed(2)}` : '—', inr(a.value), a.dedPct != null ? a.dedPct.toFixed(1) + '%' : '—', a.waterPct != null ? a.waterPct.toFixed(1) + '%' : '—', a.daysToPay ?? '—', a.unratedKg > 0 ? `${a.unratedKg.toFixed(1)} kg unrated` : inr(a.balance)] }))}
           foot={['Total', sum(rows, (a) => a.deliveries), sum(rows, (a) => a.netKg).toFixed(1), '', inr(sum(rows, (a) => a.value)), '', '', '', inr(sum(rows, (a) => a.balance))]}
-          onRow={(r) => go('/reports/entries', { party: r.key, all: 1 })} />
+          onRow={(r) => go('/overview/entries', { party: r.key, all: 1 })} />
       </Card>
       {books.agents.map((a) => (
         <Card key={a.id} title={`Rate history · ${a.name}`}>
@@ -515,7 +522,7 @@ function RentalsTab({ period }) {
   );
 }
 
-function Entries({ period, query }) {
+export function Entries({ period, query }) {
   const { books, can, run } = useData();
   const del = useDelete();
   const wide = useWide();
@@ -579,7 +586,7 @@ function Entries({ period, query }) {
         <Select aria-label="Handled by" value={by} onChange={setBy} options={[...books.handlers, 'Not recorded']} placeholder="Handled by anyone" />
         <Select aria-label="How" value={mode} onChange={setMode} options={Object.entries(MODE_LABEL)} placeholder="Any way" />
       </div>
-      {cat && <div><Tag kind="n">Only: {cat}</Tag> <a href={href('/reports/entries')}>Show everything</a></div>}
+      {cat && <div><Tag kind="n">Only: {cat}</Tag> <a href={href('/overview/entries')}>Show everything</a></div>}
       <Card>
         <div className="v2-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
           <div><Muted>In</Muted><div className="v2-big v2-num v2-green">{inr(totalIn)}</div></div>

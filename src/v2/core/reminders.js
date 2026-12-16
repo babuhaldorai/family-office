@@ -29,7 +29,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export function buildReminders(raw, today, state = {}, siteUrl = '') {
   const settings = (raw.settings || []).find((s) => s.id === 'app') || {};
   const recipients = reminderRecipients(settings);
-  if (!recipients.length) return { emails: [], skipped: [], state, note: 'No email address is set under Settings → Reminders.' };
+  if (!recipients.length) return { emails: [], skipped: [], state, note: 'No email address is set under Admin → Reminders.' };
   const books = buildBooks(raw, today);
 
   const rent = books.tenancies.filter((t) => t.isActive && t.unpaidMonths.length).map((t) => ({

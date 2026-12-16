@@ -60,7 +60,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); console.log(
   await page.getByLabel('To do 2 for').selectOption({ label: 'Mom' });
   await page.getByRole('button', { name: 'Save harvest' }).click(); await page.waitForTimeout(400);
   assert(/Harvest saved with 2 to-dos/.test(await page.locator('body').innerText()), 'harvest saves with its two to-dos');
-  await nav('/');
+  await nav('/overview/todo');
   t = await text();
   assert(/Check the deduction\s*Harvest · [^·]+ · \w{3} \d+ \w{3} · Lakshmi · For Me/.test(t), 'Home lists the to-do for me with the field, day and worker');
   assert(/Ask Mom about the bags\s*Harvest · [^\n]* · For Mom/.test(t), 'and the one for Mom');
@@ -71,7 +71,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); console.log(
   assert(!/Ask Mom about the bags/.test(await text()), 'Done there marks it done');
 
   // the camera icon on entries that have photos
-  await nav('/tea');
+  await nav('/tea/harvest');
   assert(await page.locator('.v2-rec', { hasText: 'Tue 10 Nov' }).locator('[title="Slip photo"]').count() > 0 && await page.locator('.v2-rec', { hasText: 'Fri 13 Nov' }).locator('[title="Slip photo"]').count() === 0, 'harvest log shows the camera icon only on the harvest with slip photos');
   await nav('/harvest/d2');
   t = await text();

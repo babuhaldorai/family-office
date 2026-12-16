@@ -1,5 +1,5 @@
 // One-tap delete used on every list. Everything goes to the recycle bin
-// (Settings → Recycle bin), so a wrong tap can be undone.
+// (Admin → Recycle bin), so a wrong tap can be undone.
 import { useData } from './DataContext';
 import { removeEntryOps, removeDeliveryOps, removeWithPayments } from './actions';
 import { fmtDate, inr } from '../core/util';

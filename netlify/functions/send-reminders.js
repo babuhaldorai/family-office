@@ -1,5 +1,5 @@
 // Runs once a day (see the schedule in netlify.toml) and emails whoever is
-// listed under Settings → Reminders about rent that has not been logged.
+// listed under Admin → Reminders about rent that has not been logged.
 // It stops by itself once the rent is recorded.
 //
 // Netlify environment variables:

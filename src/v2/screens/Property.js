@@ -8,7 +8,7 @@ import { inr, num, sum, fmtDate, fmtMonth, inRange, uid, daysBetween, periodFor 
 
 const MONTH_TAG = { paid: ['g', 'Paid'], late: ['g', 'Paid late'], part: ['', 'Part paid'], due: ['', 'Not yet'], notyet: ['n', 'Not due'] };
 
-export function Properties({ kind }) {
+export function Properties({ kind, bare }) {
   const { books, today, can, run } = useData();
   const [name, setName] = useState('');
   const list = books.properties.filter((p) => p.kind === kind);
@@ -18,8 +18,8 @@ export function Properties({ kind }) {
     run({ ops: [{ col: 'properties', id: uid(), data: { kind, name: name.trim() } }] }, 'Added');
     setName('');
   };
-  return (
-    <Page title={kind === 'rental' ? 'Rentals' : 'Homes'} sub={kind === 'rental' ? 'Properties you rent out' : 'Your own houses and what you spend on them'}>
+  const body = (
+    <>
       <div className="v2-two">
         {list.map((p) => {
           const t = books.tenancies.find((x) => x.propertyId === p.id && x.isActive);
@@ -39,8 +39,10 @@ export function Properties({ kind }) {
           <div style={{ display: 'flex', gap: 8 }}><Text value={name} onChange={setName} placeholder={kind === 'rental' ? 'Shop 2, House 1…' : 'Family home…'} aria-label="Name" /><Btn kind="sec" onClick={add}>Add</Btn></div>
         </Card>
       )}
-    </Page>
+    </>
   );
+  if (bare) return body;
+  return <Page title={kind === 'rental' ? 'Rentals' : 'Homes'} sub={kind === 'rental' ? 'Properties you rent out' : 'Your own houses and what you spend on them'}>{body}</Page>;
 }
 
 export function Property({ id }) {

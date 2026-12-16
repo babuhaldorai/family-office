@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { useData } from '../data/DataContext';
-import { Page, Card, Row, Tag, Text, Btn, Muted, Select, href } from '../ui/kit';
+import { Card, Row, Tag, Text, Btn, Muted, Select, href } from '../ui/kit';
 import { fmtDate, addDays, periodFor, uid, inr } from '../core/util';
 import { ideasForHome } from '../core/planner';
 import contours from '../ui/art/contours.svg';
 import { daysBetween } from '../core/util';
 
-export default function Home() {
+export function TodoBody() {
   const { books, today, can, run, user } = useData();
   const [note, setNote] = useState('');
   const [forWho, setForWho] = useState('');
@@ -54,32 +54,9 @@ export default function Home() {
   );
 
   return (
-    <Page title="Home" bare>
-      <section className="v2-hero">
-        <div className="v2-hero-art" aria-hidden="true"><img src={contours} alt="" /></div>
-        <div className="v2-hero-top">
-          <span className="v2-hero-date">{fmtDate(today, { dow: true })}</span>
-          <a className="v2-btn sm" href={href('/settings')}>Settings</a>
-        </div>
-        <h1 className="v2-h">Home</h1>
-        <div className="v2-hero-sub">Your estate at a glance.</div>
-        {can.harvest && (
-          <div className="v2-hero-acts">
-            <span className="v2-hero-lab">Add something</span>
-            <a className="v2-btn light" href={href('/harvest')}>+ Today's harvest</a>
-            {can.write && <a className="v2-btn" href={href('/pay')}>Payment in or out</a>}
-            <a className="v2-btn" href={href('/tea/fields')}>Field work</a>
-          </div>
-        )}
-      </section>
+    <>
 
-      {empty && (
-        <Card title="Getting started" hi>
-          <div>Nothing has been entered in the new app yet.</div>
-          {can.admin && <a className="v2-btn" href={href('/settings/import')}>Bring in the data from the old app</a>}
-          <a className="v2-btn sec" href={href('/settings/lists')}>Or add your fields, workers and agents</a>
-        </Card>
-      )}
+      {empty && <GettingStarted />}
 
       {can.money && !empty && (
         <Card eyebrow title={'This month  /  ' + periodFor('month', today).label} right={<a className="v2-more" href={href('/reports')}>Reports ↗</a>}>
@@ -133,6 +110,41 @@ export default function Home() {
           )}
         </div>
       </div>
-    </Page>
+    </>
+  );
+}
+
+// The dark green header from the Figma design: date, title and quick buttons.
+export function HomeHero({ title = 'Overview', sub = 'Your estate at a glance.' }) {
+  const { today, can } = useData();
+  return (
+    <section className="v2-hero">
+      <div className="v2-hero-art" aria-hidden="true"><img src={contours} alt="" /></div>
+      <div className="v2-hero-top">
+        <span className="v2-hero-date">{fmtDate(today, { dow: true })}</span>
+        <a className="v2-btn sm" href={href('/admin')}>Admin</a>
+      </div>
+      <h1 className="v2-h">{title}</h1>
+      <div className="v2-hero-sub">{sub}</div>
+      {can.harvest && (
+        <div className="v2-hero-acts">
+          <span className="v2-hero-lab">Add something</span>
+          <a className="v2-btn light" href={href('/harvest')}>+ Today's harvest</a>
+          {can.write && <a className="v2-btn" href={href('/pay')}>Payment in or out</a>}
+          <a className="v2-btn" href={href('/tea/maintenance')}>Field work</a>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function GettingStarted() {
+  const { can } = useData();
+  return (
+    <Card title="Getting started" hi>
+      <div>Nothing has been entered in the new app yet.</div>
+      {can.admin && <a className="v2-btn" href={href('/admin/import')}>Bring in the data from the old app</a>}
+      <a className="v2-btn sec" href={href('/admin/lists')}>Or add your fields, workers and agents</a>
+    </Card>
   );
 }

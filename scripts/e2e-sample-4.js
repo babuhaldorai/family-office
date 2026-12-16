@@ -11,7 +11,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); console.log(
   const pick = async (label, re) => { const sel = page.getByLabel(label); const opts = await sel.locator('option').allInnerTexts(); const o = opts.find((x) => re.test(x)); if (!o) throw new Error(`no option ${re} in ${label}: ${opts.join(' | ')}`); await sel.selectOption({ label: o }); };
   const nav = async (h) => { await page.evaluate((x) => { window.location.hash = x; }, h); await page.waitForTimeout(300); };
   const text = () => page.locator('.v2-main').innerText();
-  await page.goto('http://localhost:4173/#/'); await page.waitForSelector('.v2-h');
+  await page.goto('http://localhost:4173/#/overview/todo'); await page.waitForSelector('.v2-h');
   let t = await text();
   assert(/IDEA FOR TODAY/i.test(t), 'Home shows an idea for today');
   const first = await page.locator('.v2-card', { hasText: /Idea for today/i }).locator('strong').first().innerText();
@@ -61,7 +61,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); console.log(
   t = await text();
   assert(/10 bags × ₹200 to apply\s*₹2,000/.test(t) && /already paid\s*₹9,750/.test(t), 'labour 2,000 for 10 bags, plus 9,750 of mix from stock');
   await page.getByRole('button', { name: 'Save', exact: true }).click(); await page.waitForTimeout(400);
-  await nav('/tea/fields');
+  await nav('/tea/maintenance');
   t = await text();
   assert(/Mix of NPK \+ Dolomite[\s\S]*?NPK 6 \+ Dolomite 3 bags → 10 mixed bags[\s\S]*?0 left/.test(t), 'the mix is listed with what went in, and none left');
   assert(/NPK · bought[\s\S]*?4 left/.test(t), 'NPK has 4 left after the mix');

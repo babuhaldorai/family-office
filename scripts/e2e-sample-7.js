@@ -28,7 +28,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); console.log(
   const box = await rate.locator('.v2-chart > svg').boundingBox();
   await page.mouse.move(box.x + box.width * 0.7, box.y + box.height / 2);
   assert(/₹2\d\.\d\d\s*Agent A[\s\S]*Agent B/.test(await rate.innerText()), 'the rate chart crosshair lists every agent for that month');
-  await page.getByRole('button', { name: 'Rentals', exact: true }).click(); await page.waitForTimeout(300);
+  await page.getByRole('group', { name: 'Money for' }).getByRole('button', { name: 'Rentals', exact: true }).click(); await page.waitForTimeout(300);
   assert(!/Lakshmi/.test(await page.locator('.v2-card', { hasText: /Costs, by type/i }).innerText()) && /Painting/.test(await page.locator('.v2-card', { hasText: /Costs, by type/i }).innerText()), '"Rentals" narrows the money charts to rental costs');
   await page.getByRole('button', { name: 'This week' }).click(); await page.waitForTimeout(300);
   assert(/Nothing recorded in this period|No numbers in this period/.test(await text()), 'a period with little in it says so instead of drawing empty charts');
@@ -59,7 +59,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); console.log(
   assert(await y('Worker 1 deducted for water') > await y('Worker 1 bag 1 kg') + 30, 'on a phone the water / bags / other line is under the worker');
   assert(await page.evaluate(() => document.documentElement.scrollWidth) <= 390, 'and nothing runs off the phone screen');
   // Reports → Wage what-if: what ₹7 would cost, and the other proposals
-  await page.goto('http://localhost:4173/#/reports/whatif'); await page.waitForSelector('.v2-h');
+  await page.goto('http://localhost:4173/#/insights/whatif'); await page.waitForSelector('.v2-h');
   t = await text();
   assert(/IF YOU SAY YES TO ₹7/i.test(t) && /More in wages a year\s*₹[\d,]+/.test(t), 'what-if starts at the usual rate + ₹1 (₹7) and shows the yearly cost');
   for (const name of ['Meet halfway', 'clean leaf', 'a day', 'busy months', 'regular work', 'when the agent pays']) assert(new RegExp(name).test(t), `proposal listed: ${name}`);

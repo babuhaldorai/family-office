@@ -9,28 +9,39 @@ import { DIFF_LABEL, MODE_LABEL } from '../core/books';
 import { deliveriesCSV } from '../core/backup';
 import { equipmentOps, removeWithPayments } from '../data/actions';
 import { useDelete } from '../data/useDelete';
+import { TeaDashboard, Advances, Maintenance, TeaAnalytics, Weather, Leases } from './TeaMore';
+import { YearOnYear } from '../ui/Summary';
 
 const STATUS = { paid: ['g', 'Agent paid'], part: ['', 'Part paid'], due: ['', 'Agent to pay'], norate: ['', 'Rate not known'] };
-const TABS = [['harvest', 'Harvest'], ['payments', 'Payments'], ['account', 'Tea account'], ['fields', 'Fields'], ['people', 'People'], ['equipment', 'Equipment']];
+// Tabs in the old app's order (owner's choice, 16 Dec 2026)
+const TABS = [['dashboard', 'Dashboard'], ['harvest', 'Harvest log'], ['payments', 'Payments'], ['account', 'Tea account'], ['advances', 'Advances'], ['maintenance', 'Maintenance'], ['analytics', 'Analytics'], ['people', 'People & fields'], ['weather', 'Weather'], ['leases', 'Field leases'], ['yoy', 'Year on year']];
+const ENTRY_TABS = ['harvest', 'maintenance', 'people', 'weather'];
+const ALIAS = { fields: 'people', equipment: 'maintenance' };
+const TITLES = { dashboard: 'Tea Plantation', harvest: 'Harvest log', payments: 'Payments', account: 'Tea account', advances: 'Advances', maintenance: 'Maintenance', analytics: 'Analytics', people: 'People & fields', weather: 'Weather', leases: 'Field leases', yoy: 'Year on year' };
 
-const TITLES = { harvest: 'Harvest log', payments: 'Payments', account: 'Tea account', fields: 'Fields', people: 'People', equipment: 'Equipment' };
-
-export default function Tea({ tab = 'harvest' }) {
+export default function Tea({ tab }) {
   const { can } = useData();
-  const tabs = can.money ? TABS : TABS.filter(([k]) => k === 'harvest' || k === 'fields');
-  const tabBar = <Tabs tabs={tabs} value={tab} onChange={(t) => go('/tea/' + t)} />;
+  const tabs = can.money ? TABS : TABS.filter(([k]) => ENTRY_TABS.includes(k));
+  const want = ALIAS[tab] || tab || tabs[0][0];
+  const shown = tabs.some(([k]) => k === want) ? want : tabs[0][0];
+  const tabBar = <Tabs tabs={tabs} value={shown} onChange={(t) => go('/tea/' + t)} />;
   return (
-    <Page kicker="Tea operations" title={TITLES[tab] || 'Tea'} right={<>
+    <Page kicker="Tea Plantation" title={TITLES[shown] || 'Tea'} right={<>
       {can.harvest && <a className="v2-btn sm" href={href('/harvest')}>+ Harvest</a>}
       {can.write && <a className="v2-btn sec sm" href={href('/pay', { type: 'agent', from: 'tea' })}>+ Agent pay</a>}
       {can.write && <a className="v2-btn sec sm" href={href('/pay', { type: 'worker', kind: 'wages', from: 'tea' })}>+ Worker pay</a>}
     </>}>
-      {tab === 'harvest' ? <HarvestLog tabBar={tabBar} /> : <Card>{tabBar}</Card>}
-      {tab === 'payments' && can.money && <TeaPayments />}
-      {tab === 'account' && can.money && <Account />}
-      {tab === 'fields' && <Fields />}
-      {tab === 'people' && can.money && <People />}
-      {tab === 'equipment' && can.money && <Equipment />}
+      {shown === 'harvest' ? <HarvestLog tabBar={tabBar} /> : <Card>{tabBar}</Card>}
+      {shown === 'dashboard' && <TeaDashboard />}
+      {shown === 'payments' && <TeaPayments />}
+      {shown === 'account' && <Account />}
+      {shown === 'advances' && <Advances />}
+      {shown === 'maintenance' && <Maintenance manure={can.money ? <Manure /> : null} equipment={can.money ? <><div className="v2-flab">Equipment</div><Equipment /></> : null} />}
+      {shown === 'analytics' && <TeaAnalytics />}
+      {shown === 'people' && (<>{can.money && <People />}<div className="v2-flab">Fields</div><Fields /></>)}
+      {shown === 'weather' && <Weather />}
+      {shown === 'leases' && <Leases />}
+      {shown === 'yoy' && <YearOnYear business="tea" kg />}
     </Page>
   );
 }
@@ -247,8 +258,7 @@ function Account() {
 }
 
 function Fields() {
-  const { books, today, can, run } = useData();
-  const del = useDelete();
+  const { books, today, can } = useData();
   return (
     <>
       <div className="v2-two">
@@ -266,8 +276,15 @@ function Fields() {
           );
         })}
       </div>
-      {books.fields.length === 0 && <Card><Muted>No fields yet.</Muted><a className="v2-btn" href={href('/settings/lists')}>Add a field</a></Card>}
-      {can.money && (
+      {books.fields.length === 0 && <Card><Muted>No fields yet.</Muted><a className="v2-btn" href={href('/admin/lists')}>Add a field</a></Card>}
+    </>
+  );
+}
+
+function Manure() {
+  const { books, can, run } = useData();
+  const del = useDelete();
+  return (
         <Card title="Manure">
           <div className="v2-cols">
             {can.write && <a className="v2-btn sec sm" href={href('/stock')}>+ Bought</a>}
@@ -287,8 +304,6 @@ function Fields() {
               right={<Tag kind={s.left > 0 ? 'g' : 'n'}>{s.left} left</Tag>} />
           )))}
         </Card>
-      )}
-    </>
   );
 }
 
@@ -325,7 +340,7 @@ function People() {
         ))}
         {books.agents.length === 0 && <Muted>No agents yet.</Muted>}
       </Card>
-      <a className="v2-btn sec" href={href('/settings/lists')}>Add or change workers and agents</a>
+      <a className="v2-btn sec" href={href('/admin/lists')}>Add or change workers and agents</a>
     </div>
   );
 }

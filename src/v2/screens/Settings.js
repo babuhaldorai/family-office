@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useData, ROLES, ROLE_LABEL } from '../data/DataContext';
-import { Page, Card, Row, Tag, Field, Num, Text, Select, Btn, Check, Muted, Chips, Table, DateField, href, download, useForm } from '../ui/kit';
+import { Page, Card, Row, Tag, Field, Num, Text, Select, Btn, Check, Muted, Chips, Table, Tabs, DateField, href, go, download, useForm } from '../ui/kit';
 import { COLLECTIONS, agentConflicts } from '../core/books';
 import { makeBackup, validateBackup, planRestore, entriesCSV, deliveriesCSV } from '../core/backup';
 import { mapOldData } from '../core/migrate';
@@ -10,43 +10,46 @@ import { usageOf } from '../data/actions';
 import { findPlace, rainHistory } from '../data/weather';
 import { inr, num, uid, fmtDate, addDays, parseLatLon } from '../core/util';
 
+// Admin, laid out like the old app's Admin page: every part is a tab, one tap away.
 const SECTIONS = [
-  ['lists', 'Fields, workers and agents', 'Names, pay rates, field size and location', 'write'],
-  ['users', 'Who can use the app', 'Owner, Manager, Data entry, Viewer', 'admin'],
-  ['backup', 'Backup and restore', 'Automatic copies, restore, download everything', 'write'],
-  ['checks', 'Totals check', 'Kg and money agree on every page', 'money'],
-  ['history', 'History of changes', 'Who changed what, and the old value', 'money'],
+  ['users', 'Users', 'Who can use the app', 'admin'],
+  ['lists', 'Fields, workers & agents', 'Names, pay rates, field size and location', 'write'],
+  ['backup', 'Backup', 'Automatic copies, restore, download everything', 'write'],
+  ['history', 'Audit log', 'Who changed what, and the old value', 'money'],
   ['bin', 'Recycle bin', 'Deleted entries, kept for 90 days', 'write'],
-  ['import', 'Bring in data from the old app', 'Copy the old records into the new screens', 'admin'],
-  ['ai', 'AI summaries', 'Switch on or off, and choose who can use them', 'admin'],
+  ['checks', 'Totals check', 'Kg and money agree on every page', 'money'],
   ['reminders', 'Reminders', 'Emails about rent not logged, and Home reminders', 'write'],
+  ['ai', 'AI summaries', 'Switch on or off, and choose who can use them', 'admin'],
+  ['import', 'Old app data', 'Copy the old records into the new screens', 'admin'],
+  ['device', 'This device', 'Signed in as, sign out, the old app', 'any'],
 ];
 const NAMES = { people: 'person', fields: 'field', properties: 'property', tenancies: 'tenancy', deliveries: 'harvest', work: 'field work', stock: 'manure purchase', equipment: 'equipment', leases: 'lease', entries: 'payment', rain: 'rain record', notes: 'note', settings: 'setting' };
 
 export default function Settings({ section, onLogout, onClassic }) {
-  const { can, user, role, meta, books, demo } = useData();
-  const Body = { lists: Lists, users: Users, backup: Backup, checks: Checks, history: History, bin: Bin, import: ImportOld, reminders: Reminders, ai: AiSettings }[section];
-  const allowed = (need) => can[need];
-  if (Body) {
-    const s = SECTIONS.find((x) => x[0] === section);
-    return <Page title={s[1]} backTo="/settings">{allowed(s[3]) ? <Body /> : <Card><Muted>This is not available for your access level.</Muted></Card>}</Page>;
-  }
+  const { can, books } = useData();
+  const allowed = (need) => need === 'any' || can[need];
+  const tabs = SECTIONS.filter((s) => allowed(s[3]));
+  const shown = tabs.find((s) => s[0] === section) || tabs[0];
+  const Body = { lists: Lists, users: Users, backup: Backup, checks: Checks, history: History, bin: Bin, import: ImportOld, reminders: Reminders, ai: AiSettings, device: Device }[shown[0]];
   return (
-    <Page title="Settings" backTo="/">
-      <Card>
-        {SECTIONS.filter((s) => allowed(s[3])).map(([key, title, sub]) => (
-          <Row key={key} top to={href('/settings/' + key)} left={<strong>{title}</strong>} sub={sub}
-            right={key === 'checks' ? <Tag kind={books.ok ? 'g' : 'r'}>{books.ok ? 'All agree' : 'Needs a look'}</Tag> : <span className="v2-muted">Open</span>} />
-        ))}
-      </Card>
-      <Card title="This device">
-        <Row left="Signed in as" right={demo ? 'Sample data' : user?.email || ''} />
-        <Row left="Access" right={ROLE_LABEL[role] || role} />
-        <Row left="Entries waiting to sync" right={<Tag kind={meta.pending ? '' : 'g'}>{meta.pending || 0}</Tag>} />
-        {onClassic && <button type="button" className="v2-link" onClick={onClassic}>Open the old app (to compare figures)</button>}
-        {onLogout && <Btn kind="sec" onClick={onLogout}>Sign out</Btn>}
-      </Card>
+    <Page kicker="Admin" title={shown[1]} sub={shown[2]}
+      right={shown[0] === 'checks' ? <Tag kind={books.ok ? 'g' : 'r'}>{books.ok ? 'All agree' : 'Needs a look'}</Tag> : null}>
+      <Tabs tabs={tabs.map(([k, l]) => [k, l])} value={shown[0]} onChange={(t) => go('/admin/' + t)} />
+      <Body onLogout={onLogout} onClassic={onClassic} />
     </Page>
+  );
+}
+
+function Device({ onLogout, onClassic }) {
+  const { user, role, meta, demo } = useData();
+  return (
+    <Card title="This device">
+      <Row left="Signed in as" right={demo ? 'Sample data' : user?.email || ''} />
+      <Row left="Access" right={ROLE_LABEL[role] || role} />
+      <Row left="Entries waiting to sync" right={<Tag kind={meta.pending ? '' : 'g'}>{meta.pending || 0}</Tag>} />
+      {onClassic && <button type="button" className="v2-link" onClick={onClassic}>Open the old app (to compare figures)</button>}
+      {onLogout && <Btn kind="sec" onClick={onLogout}>Sign out</Btn>}
+    </Card>
   );
 }
 
@@ -461,7 +464,7 @@ function Bin() {
         ))}
       </Card>
       {can.admin && old.length > 0 && <Btn kind="danger" onClick={() => { if (window.confirm(`Destroy ${old.length} records deleted more than 90 days ago? This cannot be undone.`)) run({ ops: old.map(({ col, d }) => ({ col, id: d.id, purge: true })) }, 'Destroyed'); }}>Empty records older than 90 days ({old.length})</Btn>}
-      <Muted>Bringing back a payment or harvest also brings back its effect on every total. After bringing something back, look at Settings → Totals check.</Muted>
+      <Muted>Bringing back a payment or harvest also brings back its effect on every total. After bringing something back, look at Admin → Totals check.</Muted>
     </>
   );
 }
@@ -525,7 +528,7 @@ function ImportOld() {
         {state.note && <div className="v2-tag r" style={{ whiteSpace: 'normal' }}>{state.note}</div>}
         {state.step === 'done' && <div className="v2-tag g" style={{ whiteSpace: 'normal' }}>{state.count} records copied. Open Totals check, then compare a few figures with the old app.</div>}
         <Btn onClick={read} disabled={state.step === 'reading'}>{state.step === 'reading' ? 'Reading the old app…' : 'Read the old app and compare'}</Btn>
-        {state.step === 'done' && <a className="v2-btn sec" href={href('/settings/checks')}>Open Totals check</a>}
+        {state.step === 'done' && <a className="v2-btn sec" href={href('/admin/checks')}>Open Totals check</a>}
       </Card>
     </>
   );

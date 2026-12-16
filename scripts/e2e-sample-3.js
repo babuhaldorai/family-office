@@ -41,7 +41,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); console.log(
   await page.getByRole('button', { name: /Not sure about something here/ }).click();
   await page.getByRole('button', { name: 'Ragu' }).last().click();
   await page.getByRole('button', { name: 'Save changes' }).click(); await page.waitForTimeout(400);
-  await nav('/');
+  await nav('/overview/todo');
   t = await text();
   assert(/How was this received, and who received it\?[\s\S]*?For Ragu/.test(t), 'the question shows on Home for Ragu');
   await page.locator('.v2-row', { hasText: 'How was this received' }).getByRole('link', { name: 'Open' }).click(); await page.waitForTimeout(400);

@@ -7,7 +7,7 @@ const assert = (c, m) => { if (!c) { throw new Error('ASSERT: ' + m); } console.
   page.on('dialog', (d) => d.accept());
   const nav = async (h) => { await page.evaluate((x) => { window.location.hash = x; }, h); await page.waitForTimeout(300); };
   const text = () => page.locator('.v2-main').innerText();
-  await page.goto('http://localhost:4173/#/'); await page.waitForSelector('.v2-h');
+  await page.goto('http://localhost:4173/#/overview/todo'); await page.waitForSelector('.v2-h');
   let t = await text();
   assert(/Agent B has not paid yet/.test(t) && /265\.0 kg/.test(t), 'Home shows Agent B unpaid 265 kg');
   assert(/Wages due/.test(t) && /₹1,210/.test(t), 'Home shows wages due 1,210');
@@ -44,7 +44,7 @@ const assert = (c, m) => { if (!c) { throw new Error('ASSERT: ' + m); } console.
   await nav('/');
   t = await text();
   assert(!/Agent B has not paid yet/.test(t), 'Home no longer lists Agent B');
-  await nav('/tea');
+  await nav('/tea/harvest');
   t = await text();
   assert(/Tue 10 Nov[\s\S]{0,60}?Road field · Agent B[\s\S]{0,200}?23\.00[\s\S]{0,40}?₹2,806/.test(t), 'delivery of 10 Nov now carries rate 23.00 and an amount');
 
@@ -69,7 +69,7 @@ const assert = (c, m) => { if (!c) { throw new Error('ASSERT: ' + m); } console.
   t = await text();
   assert(/To pay\s*₹1,010/.test(t), 'to pay is 1,010 after taking back 200');
   await page.getByRole('button', { name: 'Save payment' }).click(); await page.waitForTimeout(400);
-  await nav('/');
+  await nav('/overview/todo');
   t = await text();
   assert(/Wages due\s*2 workers\s*₹840/.test(t), 'Home wages due is now only today\'s new harvest: 2 workers, 840');
   await nav('/tea/people');
@@ -84,7 +84,7 @@ const assert = (c, m) => { if (!c) { throw new Error('ASSERT: ' + m); } console.
   t = await text();
   assert(/4 bags × ₹200 to apply\s*₹800/.test(t) && /already paid\s*₹5,760/.test(t), 'applying 4 bags: 800 to pay, 5,760 of manure from stock');
   await page.getByRole('button', { name: 'Save', exact: true }).click(); await page.waitForTimeout(400);
-  await nav('/tea/fields');
+  await nav('/tea/maintenance');
   assert(/NPK mix[\s\S]*?8 left/.test(await text()), 'NPK stock went from 12 to 8 left');
 
   // 6. a harvest that is part of a payment cannot be deleted
