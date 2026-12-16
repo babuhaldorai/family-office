@@ -3,7 +3,8 @@ import { useData } from '../data/DataContext';
 import { Page, Card, Row, Tag, Money, Tabs, Table, Select, Muted, Btn, Field, Text, Num, DateField, PayHow, Check, useWide, go, href, download, useForm } from '../ui/kit';
 import { usePeriod, PeriodPicker } from '../ui/Period';
 import { inr, inRange, sum, fmtDate, num, r2, daysBetween } from '../core/util';
-import { photoBadge } from '../core/photos';
+import { photoBadge, photosOf } from '../core/photos';
+import { Icon } from '../ui/Icons';
 import { DIFF_LABEL, MODE_LABEL } from '../core/books';
 import { deliveriesCSV } from '../core/backup';
 import { equipmentOps, removeWithPayments } from '../data/actions';
@@ -12,17 +13,19 @@ import { useDelete } from '../data/useDelete';
 const STATUS = { paid: ['g', 'Agent paid'], part: ['', 'Part paid'], due: ['', 'Agent to pay'], norate: ['', 'Rate not known'] };
 const TABS = [['harvest', 'Harvest'], ['payments', 'Payments'], ['account', 'Tea account'], ['fields', 'Fields'], ['people', 'People'], ['equipment', 'Equipment']];
 
+const TITLES = { harvest: 'Harvest log', payments: 'Payments', account: 'Tea account', fields: 'Fields', people: 'People', equipment: 'Equipment' };
+
 export default function Tea({ tab = 'harvest' }) {
   const { can } = useData();
   const tabs = can.money ? TABS : TABS.filter(([k]) => k === 'harvest' || k === 'fields');
+  const tabBar = <Tabs tabs={tabs} value={tab} onChange={(t) => go('/tea/' + t)} />;
   return (
-    <Page title="Tea" right={<>
+    <Page kicker="Tea operations" title={TITLES[tab] || 'Tea'} right={<>
       {can.harvest && <a className="v2-btn sm" href={href('/harvest')}>+ Harvest</a>}
       {can.write && <a className="v2-btn sec sm" href={href('/pay', { type: 'agent', from: 'tea' })}>+ Agent pay</a>}
       {can.write && <a className="v2-btn sec sm" href={href('/pay', { type: 'worker', kind: 'wages', from: 'tea' })}>+ Worker pay</a>}
     </>}>
-      <Tabs tabs={tabs} value={tab} onChange={(t) => go('/tea/' + t)} />
-      {tab === 'harvest' && <HarvestLog />}
+      {tab === 'harvest' ? <HarvestLog tabBar={tabBar} /> : <Card>{tabBar}</Card>}
       {tab === 'payments' && can.money && <TeaPayments />}
       {tab === 'account' && can.money && <Account />}
       {tab === 'fields' && <Fields />}
@@ -32,7 +35,7 @@ export default function Tea({ tab = 'harvest' }) {
   );
 }
 
-function HarvestLog() {
+function HarvestLog({ tabBar }) {
   const { books, today, can } = useData();
   const del = useDelete();
   const wide = useWide();
@@ -43,50 +46,81 @@ function HarvestLog() {
   const rows = useMemo(() => books.deliveries.filter((d) => inRange(d.date, ps.period) && (!fieldId || d.fieldId === fieldId) && (!agentId || d.agentId === agentId) && (!workerId || d.workers.some((w) => w.workerId === workerId))).slice().reverse(), [books, ps.period, fieldId, agentId, workerId]);
   const rated = rows.filter((d) => d.value != null);
   const unratedKg = sum(rows.filter((d) => d.value == null), (d) => d.net);
+  const netKg = sum(rows, (d) => d.net);
+  const monthName = (ps.preset === 'month' || ps.preset === 'lastMonth') ? new Date(ps.period.from + 'T00:00:00Z').toLocaleString('en-IN', { month: 'long', timeZone: 'UTC' }) : '';
+  const title = monthName ? `${monthName} harvests` : 'Harvests';
+  const kg = (v) => v.toFixed(1);
+  const photo = (d) => (photosOf(d).length ? <span className="v2-ico" title="Slip photo"><Icon name="photo" title="Slip photo" /></span> : null);
+  const open = can.harvest ? (id) => go('/harvest/' + id) : undefined;
   const head = can.money
     ? ['Date', 'Field', 'Agent', { label: 'Weighed', r: 1 }, { label: 'Deducted', r: 1 }, { label: 'Net kg', r: 1 }, { label: 'Rate', r: 1 }, { label: 'From agent', r: 1 }, { label: 'Wages', r: 1 }, 'Status', 'Slip photo']
     : ['Date', 'Field', 'Agent', { label: 'Weighed', r: 1 }, { label: 'Deducted', r: 1 }, { label: 'Net kg', r: 1 }, 'Picked by', 'Slip photo'];
   return (
     <>
-      <PeriodPicker state={ps} />
-      <div className="v2-cols">
-        <Select aria-label="Field" value={fieldId} onChange={setField} options={books.fields.map((f) => [f.id, f.name])} placeholder="All fields" />
-        <Select aria-label="Agent" value={agentId} onChange={setAgent} options={books.agents.map((a) => [a.id, a.name])} placeholder="All agents" />
-        <Select aria-label="Worker" value={workerId} onChange={setWorker} options={books.workers.map((w) => [w.id, w.name])} placeholder="All workers" />
+      <Card>
+        {tabBar}
+        <div className="v2-line" />
+        <PeriodPicker state={ps} />
+        <div className="v2-cols v2-filters">
+          <Select aria-label="Field" value={fieldId} onChange={setField} options={books.fields.map((f) => [f.id, f.name])} placeholder="All fields" />
+          <Select aria-label="Agent" value={agentId} onChange={setAgent} options={books.agents.map((a) => [a.id, a.name])} placeholder="All agents" />
+          <Select aria-label="Worker" value={workerId} onChange={setWorker} options={books.workers.map((w) => [w.id, w.name])} placeholder="All workers" />
+        </div>
+      </Card>
+
+      <div className="v2-tiles">
+        <div className="v2-tile hl"><span className="v2-tile-l">Net harvest</span><span className="v2-tile-v">{kg(netKg)} kg</span></div>
+        {can.money && <div className="v2-tile"><span className="v2-tile-l">From agents</span><span className="v2-tile-v">{inr(sum(rated, (d) => d.value))}</span></div>}
+        {can.money && <div className="v2-tile"><span className="v2-tile-l">Wages</span><span className="v2-tile-v">{inr(sum(rows, (d) => d.wages))}</span></div>}
+        {!can.money && <div className="v2-tile"><span className="v2-tile-l">Harvest days</span><span className="v2-tile-v">{rows.length}</span></div>}
       </div>
-      <Card title="Harvest log · tap a row to edit it" right={rows.length > 0 && <button type="button" className="v2-link" onClick={() => download(`harvest-${ps.period.from}-to-${ps.period.to}.csv`, deliveriesCSV(books, rows))}>Download</button>}>
+
+      <Card title={title} right={rows.length > 0 && <button type="button" className="v2-btn sec sm" onClick={() => download(`harvest-${ps.period.from}-to-${ps.period.to}.csv`, deliveriesCSV(books, rows))}>↓ Download</button>}>
+        <div className="v2-muted v2-ct-sub">{rows.length} {rows.length === 1 ? 'day' : 'days'}{can.harvest && rows.length ? (wide ? ' · Select a row to edit' : ' · Tap a record to edit') : ''}</div>
         {wide && (
         <Table
           head={head} empty="No harvest in this period."
-          onRow={can.harvest ? (r) => go('/harvest/' + r.key) : undefined}
+          onRow={open ? (r) => open(r.key) : undefined}
           onDelete={can.harvest ? (r) => del.delivery(r.key) : undefined}
           rows={rows.map((d) => ({
             key: d.id,
             cells: can.money ? [
-              fmtDate(d.date, { year: false, dow: true }), d.fieldName, d.agentName, d.gross.toFixed(1), d.ded.toFixed(1), d.net.toFixed(1),
-              d.rate != null ? d.rate.toFixed(2) : '', d.value != null ? inr(d.value) : '', inr(d.wages),
-              <Tag kind={STATUS[d.agentStatus][0]}>{STATUS[d.agentStatus][1]}</Tag>, photoBadge(d),
-            ] : [fmtDate(d.date, { year: false, dow: true }), d.fieldName, d.agentName, d.gross.toFixed(1), d.ded.toFixed(1), d.net.toFixed(1), d.workers.map((w) => books.nameOf(w.workerId)).join(', '), photoBadge(d)],
+              <strong>{fmtDate(d.date, { year: false, dow: true })}</strong>, d.fieldName, d.agentName, kg(d.gross), kg(d.ded), <strong className="v2-green">{kg(d.net)}</strong>,
+              d.rate != null ? d.rate.toFixed(2) : '—', d.value != null ? inr(d.value) : '—', inr(d.wages),
+              <Tag kind={STATUS[d.agentStatus][0]}>{STATUS[d.agentStatus][1]}</Tag>, photo(d),
+            ] : [<strong>{fmtDate(d.date, { year: false, dow: true })}</strong>, d.fieldName, d.agentName, kg(d.gross), kg(d.ded), <strong className="v2-green">{kg(d.net)}</strong>, d.workers.map((w) => books.nameOf(w.workerId)).join(', '), photo(d)],
           }))}
           foot={can.money
-            ? ['Total', `${rows.length} days`, '', sum(rows, (d) => d.gross).toFixed(1), sum(rows, (d) => d.ded).toFixed(1), sum(rows, (d) => d.net).toFixed(1), '', inr(sum(rated, (d) => d.value)), inr(sum(rows, (d) => d.wages)), '', '']
-            : ['Total', `${rows.length} days`, '', sum(rows, (d) => d.gross).toFixed(1), sum(rows, (d) => d.ded).toFixed(1), sum(rows, (d) => d.net).toFixed(1), '', '']}
+            ? ['Total', `${rows.length} days`, '', kg(sum(rows, (d) => d.gross)), kg(sum(rows, (d) => d.ded)), kg(netKg), '', inr(sum(rated, (d) => d.value)), inr(sum(rows, (d) => d.wages)), '', '']
+            : ['Total', `${rows.length} days`, '', kg(sum(rows, (d) => d.gross)), kg(sum(rows, (d) => d.ded)), kg(netKg), '', '']}
         />
         )}
         {!wide && rows.length === 0 && <Muted>No harvest in this period.</Muted>}
         {!wide && rows.map((d) => (
-          <Row key={d.id} top onClick={can.harvest ? () => go('/harvest/' + d.id) : undefined} onDelete={can.harvest ? () => del.delivery(d.id) : undefined} deleteLabel="Delete this harvest"
-            left={<><strong>{fmtDate(d.date, { year: false, dow: true })}</strong> · {d.fieldName} · {d.agentName}{photoBadge(d) && <span className="v2-muted" title="Slip photo"> · {photoBadge(d)}</span>}</>}
-            sub={<>{d.gross.toFixed(1)} − {d.ded.toFixed(1)} = <strong style={{ color: 'var(--ink)' }}>{d.net.toFixed(1)} kg</strong>{can.money ? <> · wages {inr(d.wages)}{d.value != null ? <> · ₹{d.rate.toFixed(2)} = {inr(d.value)}</> : null}</> : <> · {d.workers.map((w) => books.nameOf(w.workerId)).join(', ')}</>}</>}
-            right={can.money ? <Tag kind={STATUS[d.agentStatus][0]}>{STATUS[d.agentStatus][1]}</Tag> : null} />
+          <div key={d.id} className="v2-rec">
+            <div className="v2-rec-h"><strong>{fmtDate(d.date, { year: false, dow: true })}</strong>{can.money && <Tag kind={STATUS[d.agentStatus][0]}>{STATUS[d.agentStatus][1]}</Tag>}</div>
+            <div className="v2-rec-sub">{d.fieldName} · {d.agentName}</div>
+            <div className="v2-rec-grid">
+              <span><em>Weighed</em>{kg(d.gross)}</span><span><em>Deducted</em>{kg(d.ded)}</span><span className="g"><em>Net kg</em>{kg(d.net)}</span>
+            </div>
+            {can.money ? (
+              <div className="v2-rec-grid v2-line">
+                <span><em>Rate</em>{d.rate != null ? d.rate.toFixed(2) : '—'}</span><span><em>From agent</em>{d.value != null ? inr(d.value) : '—'}</span><span><em>Wages</em>{inr(d.wages)}</span>
+              </div>
+            ) : <div className="v2-rec-sub">{d.workers.map((w) => books.nameOf(w.workerId)).join(', ')}</div>}
+            <div className="v2-rec-f">
+              {open ? <button type="button" className="v2-tag g" onClick={() => open(d.id)}>Edit entry ↗</button> : <span />}
+              <span className="v2-rec-ic">{photo(d)}{can.harvest && <button type="button" className="v2-del" aria-label="Delete this harvest" title="Delete this harvest" onClick={() => del.delivery(d.id)}><Icon name="bin" /></button>}</span>
+            </div>
+          </div>
         ))}
         {!wide && rows.length > 0 && (
-          <div className="v2-row" style={{ borderTop: '2px solid var(--input)' }}>
-            <strong>{rows.length} {rows.length === 1 ? 'day' : 'days'} · {sum(rows, (d) => d.net).toFixed(1)} kg net</strong>
-            {can.money && <strong>wages {inr(sum(rows, (d) => d.wages))}{rated.length ? ` · agents ${inr(sum(rated, (d) => d.value))}` : ''}</strong>}
+          <div className="v2-sumbar v2-recsum">
+            <div><strong>{rows.length} {rows.length === 1 ? 'day' : 'days'} · {kg(sum(rows, (d) => d.gross))} kg weighed</strong>
+              <div className="v2-green" style={{ fontWeight: 600 }}>{kg(sum(rows, (d) => d.ded))} kg deducted · {kg(netKg)} kg net</div></div>
           </div>
         )}
-        {can.money && unratedKg > 0 && <Muted>{unratedKg.toFixed(1)} kg is waiting for a rate, so it is not in the money total yet.</Muted>}
+        {can.money && unratedKg > 0 && <div className="v2-notice">{unratedKg.toFixed(1)} kg is waiting for a rate, so it is not in the money total yet.</div>}
       </Card>
     </>
   );

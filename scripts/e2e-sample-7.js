@@ -42,7 +42,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); console.log(
   const y = async (label) => Math.round((await page.getByLabel(label).boundingBox()).y);
   assert(await y('Worker 1 bag 1 kg') === await y('Worker 1 deducted for water') && await y('Worker 1 name') === await y('Worker 1 deducted for other'), 'bags, water, bags, other sit on the same line as the worker');
   assert(/WATER\s*BAGS\s*OTHER\s*DED\s*NET/i.test(await page.locator('.v2-hhead').innerText()), 'the heading names every column');
-  assert(/Total\s*90\.0 kg[\s\S]*3\.0[\s\S]*87\.0/.test(await page.locator('.v2-htot').innerText()), 'the Total row lines up: 90 weighed, 3 water, 87 net');
+  assert(/90\.0 kg weighed[\s\S]*3\.0 kg deducted \(water 3\.0[\s\S]*87\.0 kg net/.test(await page.locator('.v2-htot').innerText()), 'the total bar: 90 weighed, 3 deducted (water 3), 87 net');
   const card = await page.locator('.v2-card', { hasText: /Workers and bags/i }).boundingBox();
   assert(card.width > 1000, `the harvest form uses the width of the screen (${Math.round(card.width)}px)`);
 

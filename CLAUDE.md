@@ -23,6 +23,14 @@ India time. The owner is not a developer; all changes are made by an AI tool.
   test email, AI summary) with shared code in `netlify/lib/`.
 
 ## How the app is built
+- Look (16 Dec 2026): from the owner's Figma file "Untitled" (Home, New/Edit harvest, Tea harvest log;
+  desktop + phone). Cream background, dark green menu (side panel on a computer, top bar with icons on a
+  phone; no bottom menu), DM Serif Display headings, soft green tiles. Colours are the tokens at the top
+  of the last section of `src/v2/v2.css`; icons are the design's drawings in `src/v2/ui/Icons.js`; the
+  Home header's contour lines are `src/v2/ui/art/contours.svg`. Screens not in the design use the same
+  pieces (Card = serif title, `eyebrow` for the small green label; Page `kicker` for the label above
+  the title). On a phone each harvest worker is a small tinted card; from 700px card width it is the
+  spreadsheet line. The harvest log on a phone is one card per day with "Edit entry".
 - Screen sizes: phone layout (bottom menu) below 900px, side menu from 900px. Pages widen to 1480px
   (forms 720px) from 1400px. A `Table` that does not fit its box switches to stacked blocks by itself
   (measured, so it works at any width); Home's boxes flow into two columns from 1200px.
@@ -87,7 +95,7 @@ Sample tests: `smoke-sample.js`, `e2e-sample.js` to `e2e-sample-7.js`.
 - Reminder emails: per address, each person gets one combined email (rent not logged, their action
   items, optionally everything else that needs attention).
 
-## Where things stood (30 Nov 2026)
+## Where things stood (16 Dec 2026)
 - Netlify build credit is tight: every push to `staging` starts a build (one build covers all
   commits waiting). The owner asked to push and deploy on 30 Nov 2026 (twice); ask before pushing again if unsure.
 - Staging holds the records the owner wants to keep. Next step is going live: see `PRODUCTION.md`.

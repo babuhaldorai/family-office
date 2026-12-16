@@ -1,5 +1,6 @@
 // Small building blocks used by every screen.
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
+import { Icon } from './Icons';
 import { fmtDate, inr, isDate } from '../core/util';
 import { MODES } from '../core/books';
 
@@ -28,32 +29,37 @@ export const go = (path, query) => { window.location.hash = href(path, query).sl
 export const back = (fallback = '/') => { if (window.history.length > 1) window.history.back(); else go(fallback); };
 
 // ── layout
-export function Page({ title, sub, right, backTo, narrow, children }) {
+export function Page({ title, sub, right, backTo, narrow, kicker, bare, children }) {
   return (
-    <div className={'v2-page' + (narrow ? ' narrow' : '')}>
-      <div className="v2-top">
-        <div>
-          <h1 className="v2-h">{title}</h1>
-          {sub && <div className="v2-sub">{sub}</div>}
+    <div className={'v2-page' + (narrow ? ' narrow' : '') + (bare ? ' bare' : '')}>
+      {!bare && (
+        <div className="v2-top">
+          <div style={{ minWidth: 0 }}>
+            {kicker && <div className="v2-kicker">{kicker}</div>}
+            <h1 className="v2-h">{title}</h1>
+            {sub && <div className="v2-sub">{sub}</div>}
+          </div>
+          <div className="v2-top-r">
+            {right}
+            {backTo !== undefined && <button type="button" className="v2-btn sec sm v2-back" onClick={() => back(backTo || '/')}>← Back</button>}
+          </div>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          {right}
-          {backTo !== undefined && <button type="button" className="v2-link" onClick={() => back(backTo || '/')}>Back</button>}
-        </div>
-      </div>
+      )}
       <div className="v2-stack">{children}</div>
     </div>
   );
 }
-export const Card = ({ title, right, hi, children, style }) => (
-  <section className={'v2-card' + (hi ? ' hi' : '')} style={style}>
-    {(title || right) && <div className="v2-row" style={{ minHeight: 0 }}><span className="v2-lab">{title}</span>{right}</div>}
+// A box with a serif title (the design's card heading), or with `eyebrow` a small
+// uppercase green label instead.
+export const Card = ({ title, right, hi, eyebrow, tint, children, style }) => (
+  <section className={'v2-card' + (hi ? ' hi' : '') + (tint ? ' tint' : '')} style={style}>
+    {(title || right) && <div className="v2-card-h">{eyebrow ? <span className="v2-lab">{title}</span> : <h2 className="v2-ct">{title}</h2>}{right}</div>}
     {children}
   </section>
 );
 export const DelBtn = ({ onClick, label = 'Delete' }) => (
   <button type="button" className="v2-del" aria-label={label} title={label} onClick={(e) => { e.stopPropagation(); onClick(); }}>
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" /></svg>
+    <Icon name="bin" />
   </button>
 );
 export const Row = ({ left, sub, right, top, onClick, to, onDelete, deleteLabel }) => {

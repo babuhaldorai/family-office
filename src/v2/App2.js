@@ -3,6 +3,7 @@ import { applyUpdate } from '../serviceWorkerRegistration';
 import './v2.css';
 import { DataProvider, useData } from './data/DataContext';
 import { useRoute, href } from './ui/kit';
+import { Icon, LeafBadge } from './ui/Icons';
 import Home from './screens/Home';
 import Harvest from './screens/Harvest';
 import Payment from './screens/Payment';
@@ -14,7 +15,18 @@ import { Properties, Property } from './screens/Property';
 import Reports from './screens/Reports';
 import Settings from './screens/Settings';
 
-const NAV = [['', 'Home'], ['tea', 'Tea'], ['rentals', 'Rentals'], ['homes', 'Homes'], ['reports', 'Reports']];
+const NAV = [['', 'Home', 'home'], ['tea', 'Tea', 'tea'], ['rentals', 'Rentals', 'rentals'], ['homes', 'Homes', 'homes'], ['reports', 'Reports', 'reports']];
+const SETTINGS = ['settings', 'Settings', 'settings'];
+// "Workspace / Home", "Tea / Harvest" … in the bar across the top on a computer
+const crumbOf = (path, query, books) => {
+  const p = path[0] || '';
+  const teaPages = { harvest: 'Harvest', field: 'Field', stock: 'Manure', mix: 'Manure', apply: 'Manure', worker: 'Worker' };
+  if (teaPages[p]) return ['Tea', teaPages[p]];
+  if (p === 'pay') return [query.from === 'tea' ? 'Tea' : 'Workspace', 'Payment'];
+  if (p === 'property') return [books?.propertyById.get(path[1])?.kind === 'home' ? 'Homes' : 'Rentals', books?.propertyById.get(path[1])?.name || 'Property'];
+  const top = { '': 'Home', tea: 'Tea', rentals: 'Rentals', homes: 'Homes', reports: 'Reports', settings: 'Settings' };
+  return ['Workspace', top[p] || 'Home'];
+};
 const sectionOf = (path, books) => {
   const p = path[0] || '';
   if (p === 'harvest' || p === 'field' || p === 'stock' || p === 'mix' || p === 'apply' || p === 'worker') return 'tea';
@@ -28,30 +40,6 @@ function Shell({ onLogout, onClassic }) {
   const { path, query } = useRoute();
   const [update, setUpdate] = useState(!!window.__swWaiting);
   const [online, setOnline] = useState(navigator.onLine);
-  // Some hosts pin a badge to the bottom corner of the page, on top of the
-  // bottom menu. Measure anything pinned there that is not ours and lift the
-  // menu above it.
-  const [lift, setLift] = useState(0);
-  useEffect(() => {
-    const measure = () => {
-      let h = 0;
-      const vh = window.innerHeight;
-      Array.from(document.body.children).forEach((el) => {
-        if (el.id === 'root' || el.tagName === 'SCRIPT' || el.tagName === 'STYLE' || el.tagName === 'NOSCRIPT') return;
-        const probe = [el, ...Array.from(el.querySelectorAll ? el.querySelectorAll('*') : []).slice(0, 30)];
-        probe.forEach((n) => {
-          const cs = window.getComputedStyle(n);
-          if (cs.position !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden') return;
-          const r = n.getBoundingClientRect();
-          if (r.width > 20 && r.height > 10 && r.height < 120 && r.bottom > vh - 140 && r.top > vh / 2) h = Math.max(h, Math.ceil(vh - r.top) + 8);
-        });
-      });
-      setLift(Math.min(h, 140));
-    };
-    const timers = [300, 1500, 4000].map((ms) => setTimeout(measure, ms));
-    window.addEventListener('resize', measure);
-    return () => { timers.forEach(clearTimeout); window.removeEventListener('resize', measure); };
-  }, []);
   useEffect(() => {
     const up = () => setUpdate(true);
     const net = () => setOnline(navigator.onLine);
@@ -76,7 +64,12 @@ function Shell({ onLogout, onClassic }) {
   }
 
   const section = sectionOf(path, books);
-  const nav = can.money ? NAV : NAV.filter(([k]) => k === '' || k === 'tea');
+  const nav = [...(can.money ? NAV : NAV.filter(([k]) => k === '' || k === 'tea')), SETTINGS];
+  // a payment opened from Tea belongs to Tea; Settings and other payments belong to no menu item but their own
+  const here = path[0] === 'settings' ? 'settings' : path[0] === 'pay' ? (query.from === 'tea' ? 'tea' : 'pay') : section;
+  const isOn = (k) => here === k;
+  const crumb = crumbOf(path, query, books);
+  const status = meta.pending ? `${meta.pending} waiting to sync` : demo ? 'Sample data' : 'Everything is saved';
   let screen;
   switch (path[0] || '') {
     case '': screen = <Home />; break;
@@ -98,26 +91,31 @@ function Shell({ onLogout, onClassic }) {
 
   return (
     <div className="v2">
-      {demo && <div className="v2-banner">Sample data. Nothing you enter here is saved.</div>}
       {update && <button type="button" className="v2-banner" style={{ display: 'block', width: '100%', border: 0, cursor: 'pointer' }} onClick={applyUpdate}>A new version of the app is ready. Tap to update.</button>}
       {!demo && !online && <div className="v2-banner">No internet. You can keep entering; it will be sent when the connection returns.</div>}
       {meta.pending > 0 && <div className="v2-banner">{meta.pending} {meta.pending === 1 ? 'entry is' : 'entries are'} waiting to be sent.</div>}
       {can.money && !books.ok && <a className="v2-banner red" style={{ display: 'block' }} href={href('/settings/checks')}>Some totals do not agree. Tap to see which.</a>}
+      <header className="v2-mhead">
+        <div className="v2-mbrand"><span className="v2-wordmark"><LeafBadge />Family Office</span><span className="v2-mstatus">{status}</span></div>
+        <nav className="v2-mnav" aria-label="Main">
+          {nav.map(([k, l, ic]) => <a key={k} href={href('/' + k)} className={isOn(k) ? 'on' : ''} aria-current={isOn(k) ? 'page' : undefined}><Icon name={ic} size={15} />{l}</a>)}
+        </nav>
+      </header>
       <div className="v2-shell">
         <nav className="v2-side" aria-label="Main">
-          <div className="brand">Family Office</div>
-          {nav.map(([k, l]) => <a key={k} href={href('/' + k)} className={section === k ? 'on' : ''}>{l}</a>)}
-          <a href={href('/settings')} className={path[0] === 'settings' ? 'on' : ''}>Settings</a>
+          <div className="v2-wordmark"><LeafBadge />Family Office</div>
+          <div className="v2-sidelab">Workspace</div>
+          {nav.map(([k, l, ic]) => <a key={k} href={href('/' + k)} className={isOn(k) ? 'on' : ''} aria-current={isOn(k) ? 'page' : undefined}><Icon name={ic} />{l}</a>)}
           <div className="foot">
-            {can.money && <span className={'v2-tag ' + (books.ok ? 'g' : 'r')}>{books.ok ? 'All totals agree' : 'Totals need a look'}</span>}
-            <span className={'v2-tag ' + (meta.pending ? '' : 'g')}>{meta.pending ? `${meta.pending} waiting to sync` : demo ? 'Sample data' : 'Everything is saved'}</span>
+            {can.money && <span className={books.ok ? 'ok' : 'bad'}>{books.ok ? '✓  All totals agree' : '!  Totals need a look'}</span>}
+            <span>{status}</span>
           </div>
         </nav>
-        <main className="v2-main" style={lift ? { paddingBottom: 76 + lift } : undefined}>{screen}</main>
+        <main className="v2-main">
+          <div className="v2-bar"><span>{crumb[0]}  /  {crumb[1]}</span><span className="v2-bar-r">Estate workspace</span></div>
+          {screen}
+        </main>
       </div>
-      <nav className="v2-nav" aria-label="Main" style={lift ? { bottom: lift } : undefined}>
-        {nav.map(([k, l]) => <a key={k} href={href('/' + k)} className={section === k ? 'on' : ''}>{l}</a>)}
-      </nav>
     </div>
   );
 }

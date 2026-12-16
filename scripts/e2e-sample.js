@@ -21,8 +21,8 @@ const assert = (c, m) => { if (!c) { throw new Error('ASSERT: ' + m); } console.
   await page.getByRole('button', { name: '+ Add another worker' }).click();
   await page.getByLabel('Worker 2 name').selectOption({ label: 'Selvi' });
   await page.getByLabel('Worker 2 bag 1 kg').fill('50');
-  await page.getByLabel('For bags (kg)').fill('5');
-  await page.getByLabel('For water (kg)').fill('5');
+  await page.getByLabel('Bags (kg)', { exact: true }).fill('5');
+  await page.getByLabel('Water (kg)', { exact: true }).fill('5');
   t = await text();
   assert(/150\.0 weighed − 10\.0 deducted/.test(t) && /140\.0 kg/.test(t), 'harvest form: 150 weighed, 10 deducted, 140 net');
   assert(/93\.3 kg × ₹6[\s\S]*?₹560/.test(t) && /46\.7 kg × ₹6[\s\S]*?₹280/.test(t), 'wages preview 560 and 280');
@@ -46,7 +46,7 @@ const assert = (c, m) => { if (!c) { throw new Error('ASSERT: ' + m); } console.
   assert(!/Agent B has not paid yet/.test(t), 'Home no longer lists Agent B');
   await nav('/tea');
   t = await text();
-  assert(/Tue 10 Nov · Road field · Agent B[\s\S]{0,120}₹23\.00 = ₹2,806/.test(t), 'delivery of 10 Nov now carries rate 23.00 and an amount');
+  assert(/Tue 10 Nov[\s\S]{0,60}?Road field · Agent B[\s\S]{0,200}?23\.00[\s\S]{0,40}?₹2,806/.test(t), 'delivery of 10 Nov now carries rate 23.00 and an amount');
 
   // 3. paying a different amount demands a reason
   await nav('/reports/entries');

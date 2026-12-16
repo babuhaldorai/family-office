@@ -23,12 +23,14 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); console.log(
   await page.getByLabel('Worker 2 deducted for other').fill('1');
   await page.getByLabel('Worker 2 other deduction comment').fill('Coarse leaf');
   let t = await text();
-  assert(/Total\s*355\.0 kg\s*\d+ bags weighed\s*13\.0\s*342\.0/.test(t), 'receipt total row: 355 weighed, 13 deducted, 342 net');
+  assert(/355\.0 kg weighed\s*\d+ bags · 13\.0 kg deducted[\s\S]*?342\.0 kg net/.test(t), 'receipt total bar: 355 weighed, 13 deducted, 342 net');
   const row = async (n) => (await page.locator('.v2-hrow').nth(n).innerText()).replace(/\s+/g, ' ');
-  assert(/ 7\.0 184\.0 ₹1,104/.test(await row(0)) && /184\.0 kg × ₹6\s*₹1,104/.test(t), 'column 1 row: 7 deducted, 184 net, wages 184 kg x 6 = 1,104 as on the slip');
-  assert(/ 6\.0 158\.0 ₹948/.test(await row(1)) && /158\.0 kg × ₹6\s*₹948/.test(t), 'column 2 row: 6 deducted, 158 net, wages 158 kg x 6 = 948 as on the slip');
+  assert(/7\.0\D+184\.0[^₹]*₹1,104/.test(await row(0)) && /184\.0 kg × ₹6\s*₹1,104/.test(t), 'column 1 row: 7 deducted, 184 net, wages 184 kg x 6 = 1,104 as on the slip');
+  assert(/6\.0\D+158\.0[^₹]*₹948/.test(await row(1)) && /158\.0 kg × ₹6\s*₹948/.test(t), 'column 2 row: 6 deducted, 158 net, wages 158 kg x 6 = 948 as on the slip');
   await page.getByRole('button', { name: 'Save harvest' }).click(); await page.waitForTimeout(400);
-  await page.locator('tr.tap, button.v2-row.tap').filter({ hasText: '355.0' }).first().click().catch(() => {});
+  const rec = page.locator('.v2-rec').filter({ hasText: '355.0' }).first();
+  if (await rec.count()) await rec.getByRole('button', { name: /Edit entry/ }).click();
+  else await page.locator('tr.tap').filter({ hasText: '355.0' }).first().click().catch(() => {});
   await page.waitForTimeout(300);
   t = await text();
   assert(/Edit harvest/.test(await page.locator('.v2-h').innerText()) && await page.getByLabel('Worker 1 deducted for water').inputValue() === '3' && await page.getByLabel('Worker 1 deducted for bags').inputValue() === '4' && await page.getByLabel('Worker 2 deducted for other').inputValue() === '1' && await page.getByLabel('Worker 2 other deduction comment').inputValue() === 'Coarse leaf', 'reopening the harvest shows water, bags, other and the comment for each worker');

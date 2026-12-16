@@ -3,6 +3,7 @@ import { useData } from '../data/DataContext';
 import { Page, Card, Row, Tag, Text, Btn, Muted, Select, href } from '../ui/kit';
 import { fmtDate, addDays, periodFor, uid, inr } from '../core/util';
 import { ideasForHome } from '../core/planner';
+import contours from '../ui/art/contours.svg';
 import { daysBetween } from '../core/util';
 
 export default function Home() {
@@ -42,8 +43,36 @@ export default function Home() {
   };
   const empty = !books.people.length && !books.fields.length && !books.deliveries.length;
 
+  const todoRow = (key, text, sub, link, linkLabel, actLabel, act) => (
+    <div key={key} className="v2-row v2-todo">
+      <span style={{ minWidth: 0 }}><span className="v2-todo-t">{text}</span><div className="v2-muted">{sub}</div></span>
+      <span className="v2-todo-a">
+        <Tag kind="g" to={link}>{linkLabel}</Tag>
+        <button type="button" className="v2-btn sec sm" onClick={act}>{actLabel}</button>
+      </span>
+    </div>
+  );
+
   return (
-    <Page title="Home" sub={fmtDate(today, { dow: true })} right={<a className="v2-btn sec sm" href={href('/settings')}>Settings</a>}>
+    <Page title="Home" bare>
+      <section className="v2-hero">
+        <div className="v2-hero-art" aria-hidden="true"><img src={contours} alt="" /></div>
+        <div className="v2-hero-top">
+          <span className="v2-hero-date">{fmtDate(today, { dow: true })}</span>
+          <a className="v2-btn sm" href={href('/settings')}>Settings</a>
+        </div>
+        <h1 className="v2-h">Home</h1>
+        <div className="v2-hero-sub">Your estate at a glance.</div>
+        {can.harvest && (
+          <div className="v2-hero-acts">
+            <span className="v2-hero-lab">Add something</span>
+            <a className="v2-btn light" href={href('/harvest')}>+ Today's harvest</a>
+            {can.write && <a className="v2-btn" href={href('/pay')}>Payment in or out</a>}
+            <a className="v2-btn" href={href('/tea/fields')}>Field work</a>
+          </div>
+        )}
+      </section>
+
       {empty && (
         <Card title="Getting started" hi>
           <div>Nothing has been entered in the new app yet.</div>
@@ -52,77 +81,57 @@ export default function Home() {
         </Card>
       )}
 
-      <div className="v2-flow">
-      {can.money && books.attention.length > 0 && (
-        <Card title="Needs attention">
-          {books.attention.map((a) => (
-            <Row key={a.id} to={linkFor(a)} left={<strong>{a.title}</strong>} sub={a.sub}
-              right={<Tag>{a.amount != null ? inr(a.amount) : a.tag}</Tag>} />
-          ))}
-        </Card>
-      )}
-      {can.money && !empty && books.attention.length === 0 && <Card title="Needs attention"><Muted>Nothing is waiting. All paid up.</Muted></Card>}
-
-      {can.harvest && (
-        <Card title="To do" right={(
-          <span style={{ width: 150 }}><Select aria-label="Whose items to show" value={me} onChange={setMe} options={books.handlers.map((h) => [h, `For ${h}`])} placeholder="Everyone's" /></span>
-        )}>
-          <Text value={note} onChange={setNote} placeholder="Type a note or a question…" aria-label="Quick note" onKeyDown={(e) => { if (e.key === 'Enter') addNote(); }} />
-          <div style={{ display: 'flex', gap: 8 }}>
-            <Select aria-label="Who is it for" value={forWho} onChange={setForWho} options={books.handlers.map((h) => [h, `For ${h}`])} placeholder="For anyone" />
-            <Btn kind="sec" onClick={addNote}>Add</Btn>
-          </div>
-          {todos.map((n) => (
-            <div key={n.id} className="v2-row top">
-              <span>{n.text}
-                <div className="v2-muted">{[n.about, n.assignee ? `For ${n.assignee}` : '', n.by ? `from ${n.by}` : '', fmtDate(n.date, { year: false })].filter(Boolean).join(' · ')}</div>
-              </span>
-              <span style={{ display: 'flex', gap: 6, flex: 'none' }}>
-                {n.link ? <Tag to={'#' + n.link}>Open</Tag> : <Tag to={href('/harvest')}>Log it</Tag>}
-                <Tag kind="g" onClick={() => run({ ops: [{ col: 'notes', id: n.id, patch: { done: true } }] }, 'Marked done')}>Done</Tag>
-              </span>
-            </div>
-          ))}
-          {me && allTodos.length > todos.length && <Muted>{allTodos.length - todos.length} more for other people. Choose “Everyone's” to see them.</Muted>}
-          {missing.map((d) => (
-            <div key={d} className="v2-row top">
-              <span>No harvest entered for {fmtDate(d, { dow: true, year: false })}<div className="v2-muted">Reminder</div></span>
-              <span style={{ display: 'flex', gap: 6, flex: 'none' }}>
-                <Tag to={href('/harvest', { date: d })}>Log it</Tag>
-                <Tag kind="g" onClick={() => run({ ops: [{ col: 'notes', id: 'noharvest-' + d, data: { kind: 'noharvest', date: d } }] })}>No harvest</Tag>
-              </span>
-            </div>
-          ))}
-        </Card>
-      )}
-
-      {can.harvest && (
-        <Card title="Add something">
-          <a className="v2-btn" href={href('/harvest')}>+ Today's harvest</a>
-          <div className="v2-cols">
-            {can.write && <a className="v2-btn sec" href={href('/pay')}>Payment in or out</a>}
-            <a className="v2-btn sec" href={href('/tea/fields')}>Field work</a>
-          </div>
-        </Card>
-      )}
-
       {can.money && !empty && (
-        <Card title={'This month · ' + periodFor('month', today).label} right={<a href={href('/reports')}>Reports</a>}>
-          <div className="v2-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
-            <div><Muted>Money in</Muted><div className="v2-big v2-num">{inr(Math.round(month.cashIn))}</div></div>
-            <div><Muted>Money out</Muted><div className="v2-big v2-num">{inr(Math.round(month.cashOut))}</div></div>
-            <div><Muted>Left</Muted><div className={'v2-big v2-num ' + (month.cashNet >= 0 ? 'v2-green' : 'v2-red')}>{inr(Math.round(month.cashNet))}</div></div>
+        <Card eyebrow title={'This month  /  ' + periodFor('month', today).label} right={<a className="v2-more" href={href('/reports')}>Reports ↗</a>}>
+          <div className="v2-tiles">
+            <div className="v2-tile soft"><span className="v2-tile-l">Money in</span><span className="v2-tile-v">{inr(Math.round(month.cashIn))}</span></div>
+            <div className="v2-tile soft"><span className="v2-tile-l">Money out</span><span className="v2-tile-v">{inr(Math.round(month.cashOut))}</span></div>
+            <div className="v2-tile soft hl"><span className="v2-tile-l">Left</span><span className={'v2-tile-v ' + (month.cashNet >= 0 ? 'g' : 'v2-red')}>{inr(Math.round(month.cashNet))}</span></div>
           </div>
         </Card>
       )}
 
-      {idea && (
-        <Card title="Idea for today" right={ideas.length > 1 && <button type="button" className="v2-link" onClick={() => setShift((x) => x + 1)}>Another idea</button>}>
-          <div className="v2-row top" style={{ minHeight: 0 }}><strong>{idea.title}</strong>{idea.value ? <Tag kind="g">about {inr(idea.value)} a year</Tag> : null}</div>
-          <div>{idea.text}</div>
-          <a href={ideaLink(idea)}>See what this is based on</a>
-        </Card>
-      )}
+      <div className="v2-home2">
+        <div>
+          {can.money && books.attention.length > 0 && (
+            <Card title="Needs attention" right={<Tag>{books.attention.length} open</Tag>}>
+              {books.attention.map((a) => (
+                <Row key={a.id} to={linkFor(a)} left={<strong>{a.title}</strong>} sub={a.sub}
+                  right={a.amount != null ? <Tag kind="g">{inr(a.amount)}</Tag> : <Tag kind={a.tag === 'View' ? 'g' : undefined}>{a.tag}</Tag>} />
+              ))}
+            </Card>
+          )}
+          {can.money && !empty && books.attention.length === 0 && <Card title="Needs attention"><Muted>Nothing is waiting. All paid up.</Muted></Card>}
+          {idea && (
+            <Card eyebrow tint title="Idea for today" right={ideas.length > 1 && <button type="button" className="v2-link v2-more" onClick={() => setShift((x) => x + 1)}>Another idea ↻</button>}>
+              <strong className="v2-idea-t">{idea.title}</strong>
+              {idea.value ? <span><Tag kind="g">About {inr(idea.value)} a year</Tag></span> : null}
+              <div className="v2-idea-x">{idea.text}</div>
+              <a className="v2-more" href={ideaLink(idea)}>See what this is based on ↗</a>
+            </Card>
+          )}
+        </div>
+        <div>
+          {can.harvest && (
+            <Card title="To do" right={(
+              <span style={{ width: 150 }}><Select aria-label="Whose items to show" value={me} onChange={setMe} options={books.handlers.map((h) => [h, `For ${h}`])} placeholder="Everyone's" /></span>
+            )}>
+              <Text value={note} onChange={setNote} placeholder="Type a note or a question…" aria-label="Quick note" onKeyDown={(e) => { if (e.key === 'Enter') addNote(); }} />
+              <div style={{ display: 'flex', gap: 8 }}>
+                <Select aria-label="Who is it for" value={forWho} onChange={setForWho} options={books.handlers.map((h) => [h, `For ${h}`])} placeholder="For anyone" />
+                <Btn onClick={addNote}>Add</Btn>
+              </div>
+              {todos.map((n) => todoRow(n.id, n.text,
+                [n.about, n.assignee ? `For ${n.assignee}` : '', n.by ? `from ${n.by}` : '', fmtDate(n.date, { year: false })].filter(Boolean).join(' · '),
+                n.link ? '#' + n.link : href('/harvest'), n.link ? 'Open' : 'Log it',
+                'Done', () => run({ ops: [{ col: 'notes', id: n.id, patch: { done: true } }] }, 'Marked done')))}
+              {me && allTodos.length > todos.length && <Muted>{allTodos.length - todos.length} more for other people. Choose “Everyone's” to see them.</Muted>}
+              {missing.map((d) => todoRow(d, `No harvest entered for ${fmtDate(d, { dow: true, year: false })}`, 'Reminder',
+                href('/harvest', { date: d }), 'Log it',
+                'No harvest', () => run({ ops: [{ col: 'notes', id: 'noharvest-' + d, data: { kind: 'noharvest', date: d } }] })))}
+            </Card>
+          )}
+        </div>
       </div>
     </Page>
   );
