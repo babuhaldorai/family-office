@@ -158,21 +158,21 @@ export default function Harvest({ id, query }) {
     if (f.todos.some((t) => !t.text.trim() && t.workerId)) { say('Write what needs doing in each to-do, or remove it.', true); return; }
     if (!res.error) res.ops.push(...harvestTodoOps(f.todos, { deliveryId: res.id, fieldId: f.fieldId, fieldName: books.fieldName(f.fieldId), date: f.date, nameOf: books.nameOf, by: user?.displayName || user?.email || '', today, newId: uid }));
     const n = f.todos.filter((t) => t.text.trim()).length;
-    if (run(res, `${existing ? 'Harvest updated' : 'Harvest saved'}${n ? ` with ${n} to-do${n > 1 ? 's' : ''}` : ''}`)) { if (existing) back('/tea'); else go('/tea'); }
+    if (run(res, `${existing ? 'Harvest updated' : 'Harvest saved'}${n ? ` with ${n} to-do${n > 1 ? 's' : ''}` : ''}`)) { if (existing) back('/tea/harvest'); else go('/tea/harvest'); }
   };
   const remove = () => {
     if (!window.confirm('Move this harvest to the recycle bin?')) return;
-    if (run(removeDeliveryOps(existing.id, books), 'Moved to the recycle bin')) back('/tea');
+    if (run(removeDeliveryOps(existing.id, books), 'Moved to the recycle bin')) back('/tea/harvest');
   };
 
   if (!can.harvest) return <Page title="Harvest day" backTo="/"><Card><Muted>You can look at harvests but not change them.</Muted></Card></Page>;
-  if (id && !existing) return <Page title="Harvest day" backTo="/tea"><Card><Muted>This harvest is not there any more. It may be in the recycle bin.</Muted></Card></Page>;
+  if (id && !existing) return <Page title="Harvest day" backTo="/tea/harvest"><Card><Muted>This harvest is not there any more. It may be in the recycle bin.</Muted></Card></Page>;
   if (!fields.length || !agents.length || !workers.length) {
-    return (<Page title="Harvest day" backTo="/" narrow><Card><div>Before the first harvest, add at least one field, one worker and one agent.</div><a className="v2-btn" href="#/settings/lists">Add them now</a></Card></Page>);
+    return (<Page title="Harvest day" backTo="/" narrow><Card><div>Before the first harvest, add at least one field, one worker and one agent.</div><a className="v2-btn" href="#/admin/lists">Add them now</a></Card></Page>);
   }
 
   return (
-    <Page kicker={existing ? 'Harvest / Edit entry' : 'Harvest / New entry'} title={existing ? 'Edit harvest' : 'Harvest day'} backTo="/tea">
+    <Page kicker={existing ? 'Harvest / Edit entry' : 'Harvest / New entry'} title={existing ? 'Edit harvest' : 'Harvest day'} backTo="/tea/harvest">
       <Card title="Harvest details">
       <div className="v2-top4">
       <div className="v2-cols">
@@ -346,7 +346,7 @@ export default function Harvest({ id, query }) {
             : <Btn kind="sec" onClick={() => { setAll((x) => ({ ...x, groups: [blankGroup(workers[0]?.id)], bagDed: '', waterDed: '', otherDed: '', dedNote: '' })); say('Cleared'); }}>Clear the bags</Btn>}
           <Btn onClick={save} disabled={!!lease}>{existing ? 'Save changes' : 'Save harvest'}</Btn>
         </div>
-        {existing && <Muted>{existing.updatedAt ? `Last changed ${fmtDate(String(existing.updatedAt).slice(0, 10))}${existing.updatedBy ? ' by ' + existing.updatedBy : ''}. ` : ''}Earlier versions are kept in Settings → History of changes.</Muted>}
+        {existing && <Muted>{existing.updatedAt ? `Last changed ${fmtDate(String(existing.updatedAt).slice(0, 10))}${existing.updatedBy ? ' by ' + existing.updatedBy : ''}. ` : ''}Earlier versions are kept in Admin → Audit log.</Muted>}
       </Card>
     </Page>
   );

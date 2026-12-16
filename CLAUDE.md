@@ -31,6 +31,18 @@ India time. The owner is not a developer; all changes are made by an AI tool.
   pieces (Card = serif title, `eyebrow` for the small green label; Page `kicker` for the label above
   the title). On a phone each harvest worker is a small tinted card; from 700px card width it is the
   spreadsheet line. The harvest log on a phone is one card per day with "Edit entry".
+- Menu and summaries (16 Dec 2026, owner's choice: "keep the Figma look, get the rest of the look and feel
+  from the old app"): the old app's menu — Overview, Tea Plantation, Rental Homes, Homes & Expenses,
+  Insights, Admin — with the old tabs in each. Overview (`screens/Overview.js`): Dashboard (old KPI cards,
+  segment cards with expense bars, full breakdown table, monthly chart) · Reports (`ReportsBody`) ·
+  Year on year · All entries · To do (the Figma Home body). Tea: Dashboard · Harvest log · Payments ·
+  Tea account · Advances · Maintenance (field work, manure, equipment) · Analytics · People & fields ·
+  Weather · Field leases · Year on year (`screens/TeaMore.js`). Rentals/Homes: `screens/Estates.js`.
+  Insights (`screens/Insights.js`): AI recommendations at the top, then the old flags and next-month
+  forecasts (`core/flags.js`, tested), with Plan ahead and Do better as tabs. Admin = the old Settings,
+  each part a tab. The AI is asked for the old style: 5–8 short bullet points, most important first
+  (`core/ai.js`). Old addresses (`/reports/*`, `/settings/*`, `/tea/fields`, `/tea/equipment`) still work.
+  Year on year uses financial years (April to March), `yearOnYear` in `core/analytics.js`.
 - Screen sizes: phone layout (bottom menu) below 900px, side menu from 900px. Pages widen to 1480px
   (forms 720px) from 1400px. A `Table` that does not fit its box switches to stacked blocks by itself
   (measured, so it works at any width); Home's boxes flow into two columns from 1200px.

@@ -28,7 +28,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); console.log(
   const box = await rate.locator('.v2-chart > svg').boundingBox();
   await page.mouse.move(box.x + box.width * 0.7, box.y + box.height / 2);
   assert(/₹2\d\.\d\d\s*Agent A[\s\S]*Agent B/.test(await rate.innerText()), 'the rate chart crosshair lists every agent for that month');
-  await page.getByRole('button', { name: 'Rentals', exact: true }).click(); await page.waitForTimeout(300);
+  await page.getByRole('group', { name: 'Money for' }).getByRole('button', { name: 'Rentals', exact: true }).click(); await page.waitForTimeout(300);
   assert(!/Lakshmi/.test(await page.locator('.v2-card', { hasText: /Costs, by type/i }).innerText()) && /Painting/.test(await page.locator('.v2-card', { hasText: /Costs, by type/i }).innerText()), '"Rentals" narrows the money charts to rental costs');
   await page.getByRole('button', { name: 'This week' }).click(); await page.waitForTimeout(300);
   assert(/Nothing recorded in this period|No numbers in this period/.test(await text()), 'a period with little in it says so instead of drawing empty charts');

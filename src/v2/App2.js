@@ -4,34 +4,40 @@ import './v2.css';
 import { DataProvider, useData } from './data/DataContext';
 import { useRoute, href } from './ui/kit';
 import { Icon, LeafBadge } from './ui/Icons';
-import Home from './screens/Home';
+import Overview from './screens/Overview';
+import Insights from './screens/Insights';
+import { RentalsPage, HomesPage } from './screens/Estates';
 import Harvest from './screens/Harvest';
 import Payment from './screens/Payment';
 import Tea from './screens/Tea';
 import FieldPage from './screens/FieldPage';
 import { PurchaseForm, MixForm, ApplyForm } from './screens/Manure';
 import WorkerPage from './screens/Worker';
-import { Properties, Property } from './screens/Property';
-import Reports from './screens/Reports';
+import { Property } from './screens/Property';
 import Settings from './screens/Settings';
 
-const NAV = [['', 'Home', 'home'], ['tea', 'Tea', 'tea'], ['rentals', 'Rentals', 'rentals'], ['homes', 'Homes', 'homes'], ['reports', 'Reports', 'reports']];
-const SETTINGS = ['settings', 'Settings', 'settings'];
-// "Workspace / Home", "Tea / Harvest" … in the bar across the top on a computer
+// The old app's menu (owner's choice, 16 Dec 2026), in the Figma look
+const NAV = [['', 'Overview', 'home'], ['tea', 'Tea Plantation', 'tea'], ['rentals', 'Rental Homes', 'rentals'], ['homes', 'Homes & Expenses', 'homes'], ['insights', 'Insights', 'insights']];
+const ADMIN = ['admin', 'Admin', 'settings'];
+// shorter names for the top bar on a phone
+const SHORT = { '': 'Overview', tea: 'Tea', rentals: 'Rentals', homes: 'Homes', insights: 'Insights', admin: 'Admin' };
+const TOP = { '': 'Overview', overview: 'Overview', reports: 'Overview', tea: 'Tea Plantation', rentals: 'Rental Homes', homes: 'Homes & Expenses', insights: 'Insights', admin: 'Admin', settings: 'Admin' };
+// "Workspace / Overview", "Tea Plantation / Harvest" … in the bar across the top on a computer
 const crumbOf = (path, query, books) => {
   const p = path[0] || '';
   const teaPages = { harvest: 'Harvest', field: 'Field', stock: 'Manure', mix: 'Manure', apply: 'Manure', worker: 'Worker' };
-  if (teaPages[p]) return ['Tea', teaPages[p]];
-  if (p === 'pay') return [query.from === 'tea' ? 'Tea' : 'Workspace', 'Payment'];
-  if (p === 'property') return [books?.propertyById.get(path[1])?.kind === 'home' ? 'Homes' : 'Rentals', books?.propertyById.get(path[1])?.name || 'Property'];
-  const top = { '': 'Home', tea: 'Tea', rentals: 'Rentals', homes: 'Homes', reports: 'Reports', settings: 'Settings' };
-  return ['Workspace', top[p] || 'Home'];
+  if (teaPages[p]) return ['Tea Plantation', teaPages[p]];
+  if (p === 'pay') return [query.from === 'tea' ? 'Tea Plantation' : 'Workspace', 'Payment'];
+  if (p === 'property') return [books?.propertyById.get(path[1])?.kind === 'home' ? 'Homes & Expenses' : 'Rental Homes', books?.propertyById.get(path[1])?.name || 'Property'];
+  return ['Workspace', TOP[p] || 'Overview'];
 };
 const sectionOf = (path, books) => {
   const p = path[0] || '';
   if (p === 'harvest' || p === 'field' || p === 'stock' || p === 'mix' || p === 'apply' || p === 'worker') return 'tea';
   if (p === 'property') return books?.propertyById.get(path[1])?.kind === 'home' ? 'homes' : 'rentals';
-  if (p === 'pay' || p === 'settings') return '';
+  if (p === 'overview' || p === 'reports') return path[1] === 'plan' || path[1] === 'better' ? 'insights' : '';
+  if (p === 'settings') return 'admin';
+  if (p === 'pay') return '';
   return p;
 };
 
@@ -64,15 +70,23 @@ function Shell({ onLogout, onClassic }) {
   }
 
   const section = sectionOf(path, books);
-  const nav = [...(can.money ? NAV : NAV.filter(([k]) => k === '' || k === 'tea')), SETTINGS];
-  // a payment opened from Tea belongs to Tea; Settings and other payments belong to no menu item but their own
-  const here = path[0] === 'settings' ? 'settings' : path[0] === 'pay' ? (query.from === 'tea' ? 'tea' : 'pay') : section;
+  const nav = [...(can.money ? NAV : NAV.filter(([k]) => k === '' || k === 'tea')), ADMIN];
+  // a payment opened from Tea belongs to Tea; other payments belong to no menu item
+  const here = path[0] === 'pay' ? (query.from === 'tea' ? 'tea' : 'pay') : section;
   const isOn = (k) => here === k;
   const crumb = crumbOf(path, query, books);
   const status = meta.pending ? `${meta.pending} waiting to sync` : demo ? 'Sample data' : 'Everything is saved';
   let screen;
   switch (path[0] || '') {
-    case '': screen = <Home />; break;
+    case '': screen = <Overview tab="dashboard" query={query} />; break;
+    case 'overview': screen = <Overview key={path[1]} tab={path[1]} query={query} />; break;
+    // Reports live on Overview; Plan ahead and Do better on Insights
+    case 'reports':
+      screen = path[1] === 'plan' || path[1] === 'better' ? <Insights tab={path[1]} />
+        : path[1] === 'entries' ? <Overview key="entries" tab="entries" query={query} />
+          : <Overview key="reports" tab="reports" sub={path[1]} query={query} />;
+      break;
+    case 'insights': screen = <Insights tab={path[1]} />; break;
     case 'harvest': screen = <Harvest key={path[1] || 'new'} id={path[1]} query={query} />; break;
     case 'pay': screen = <Payment key={query.entry || JSON.stringify(query)} query={query} />; break;
     case 'tea': screen = <Tea tab={path[1]} />; break;
@@ -81,12 +95,11 @@ function Shell({ onLogout, onClassic }) {
     case 'mix': screen = <MixForm key={path[1] || 'new'} id={path[1]} />; break;
     case 'apply': screen = <ApplyForm key={(path[1] || 'new') + (query.field || '')} groupId={path[1]} query={query} />; break;
     case 'worker': screen = <WorkerPage key={path[1]} id={path[1]} />; break;
-    case 'rentals': screen = <Properties kind="rental" />; break;
-    case 'homes': screen = <Properties kind="home" />; break;
+    case 'rentals': screen = <RentalsPage tab={path[1]} />; break;
+    case 'homes': screen = <HomesPage tab={path[1]} />; break;
     case 'property': screen = <Property key={path[1]} id={path[1]} />; break;
-    case 'reports': screen = <Reports tab={path[1]} query={query} />; break;
-    case 'settings': screen = <Settings section={path[1]} onLogout={onLogout} onClassic={onClassic} />; break;
-    default: screen = <Home />;
+    case 'admin': case 'settings': screen = <Settings section={path[1]} onLogout={onLogout} onClassic={onClassic} />; break;
+    default: screen = <Overview tab="dashboard" query={query} />;
   }
 
   return (
@@ -94,11 +107,11 @@ function Shell({ onLogout, onClassic }) {
       {update && <button type="button" className="v2-banner" style={{ display: 'block', width: '100%', border: 0, cursor: 'pointer' }} onClick={applyUpdate}>A new version of the app is ready. Tap to update.</button>}
       {!demo && !online && <div className="v2-banner">No internet. You can keep entering; it will be sent when the connection returns.</div>}
       {meta.pending > 0 && <div className="v2-banner">{meta.pending} {meta.pending === 1 ? 'entry is' : 'entries are'} waiting to be sent.</div>}
-      {can.money && !books.ok && <a className="v2-banner red" style={{ display: 'block' }} href={href('/settings/checks')}>Some totals do not agree. Tap to see which.</a>}
+      {can.money && !books.ok && <a className="v2-banner red" style={{ display: 'block' }} href={href('/admin/checks')}>Some totals do not agree. Tap to see which.</a>}
       <header className="v2-mhead">
         <div className="v2-mbrand"><span className="v2-wordmark"><LeafBadge />Family Office</span><span className="v2-mstatus">{status}</span></div>
         <nav className="v2-mnav" aria-label="Main">
-          {nav.map(([k, l, ic]) => <a key={k} href={href('/' + k)} className={isOn(k) ? 'on' : ''} aria-current={isOn(k) ? 'page' : undefined}><Icon name={ic} size={15} />{l}</a>)}
+          {nav.map(([k, l, ic]) => <a key={k} href={href('/' + k)} className={isOn(k) ? 'on' : ''} aria-current={isOn(k) ? 'page' : undefined}><Icon name={ic} size={15} />{SHORT[k] || l}</a>)}
         </nav>
       </header>
       <div className="v2-shell">

@@ -285,7 +285,7 @@ export default function Payment({ query }) {
       <Ask value={ask} onChange={setAsk} handlers={books.handlers} suggestion={!f.mode || !f.by ? `How was this ${verb}, and who ${verb === 'received' ? 'received' : 'paid'} it?` : ''} />
       <Btn block onClick={save}>{existing ? 'Save changes' : 'Save payment'}</Btn>
       {existing && <Btn kind="danger" block onClick={remove}>Delete this payment</Btn>}
-      {existing && <Muted>{existing.imported || existing.wasImported ? 'Brought in from the old app. ' : ''}{existing.updatedAt ? `Last changed ${fmtDate(String(existing.updatedAt).slice(0, 10))}${existing.updatedBy ? ' by ' + existing.updatedBy : ''}. ` : ''}Earlier versions are kept in <a href={href('/settings/history')}>History of changes</a>.</Muted>}
+      {existing && <Muted>{existing.imported || existing.wasImported ? 'Brought in from the old app. ' : ''}{existing.updatedAt ? `Last changed ${fmtDate(String(existing.updatedAt).slice(0, 10))}${existing.updatedBy ? ' by ' + existing.updatedBy : ''}. ` : ''}Earlier versions are kept in <a href={href('/admin/history')}>Admin → Audit log</a>.</Muted>}
         </div>
       </div>
     </Page>

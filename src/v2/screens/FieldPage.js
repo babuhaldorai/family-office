@@ -56,7 +56,7 @@ function Plan({ field }) {
         </Card>
       ))}
       {forecast && <Muted>Rain expected in the next 7 days: {Math.round(sum(forecast, (d) => d.mm))} mm.</Muted>}
-      {(field.lat == null || field.lat === '') && <Muted>Set this field's location in <a href={href('/settings/lists')}>Settings</a> to get rain warnings before manuring.</Muted>}
+      {(field.lat == null || field.lat === '') && <Muted>Set this field's location in <a href={href('/admin/lists')}>Admin</a> to get rain warnings before manuring.</Muted>}
       <Card title="Your schedule for this field, change any time">
         <label className="v2-row"><span>Manure every</span><span style={{ width: 150 }}><Select disabled={!can.write} value={String(sch.manureMonths)} onChange={(v) => setSch('manureMonths', v)} options={[3, 4, 6, 8, 12].map((n) => [String(n), `${n} months`])} /></span></label>
         <label className="v2-row"><span>Weed every</span><span style={{ width: 150 }}><Select disabled={!can.write} value={String(sch.weedWeeks)} onChange={(v) => setSch('weedWeeks', v)} options={[4, 6, 8, 10, 12, 16].map((n) => [String(n), `${n} weeks`])} /></span></label>

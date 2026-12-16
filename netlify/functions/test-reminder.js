@@ -1,4 +1,4 @@
-// The "Send a test email now" button under Settings → Reminders. Owner only.
+// The "Send a test email now" button under Admin → Reminders. Owner only.
 // It runs exactly what the daily job runs, and says plainly what is missing.
 const { runReminders } = require('../lib/run-reminders');
 
