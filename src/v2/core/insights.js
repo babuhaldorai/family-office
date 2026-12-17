@@ -1,7 +1,7 @@
 // Advice worked out from the books: where to do better, when to manure and
 // maintain, what a field lease is worth, and simple forecasts. Rule-based and
 // explainable — every item says what it is based on.
-import { r2, num, sum, addDays, addMonths, daysBetween, inRange, monthKey, fmtDate, fyBounds } from './util';
+import { r2, num, sum, addDays, addMonths, daysBetween, inRange, monthKey, fmtDate, yearBounds } from './util';
 import { WORK_LABEL } from './books';
 
 const DEFAULT_SCHEDULE = { manureMonths: 6, weedWeeks: 8, pruneYears: 4, pestWeeks: 0, rainLimitMm: 40 };
@@ -271,7 +271,7 @@ export function doBetter(books) {
     });
   }
   // 6. Spending that is growing fast compared with the same period last year
-  const fy = fyBounds(today);
+  const fy = yearBounds(today);
   const cur = { from: fy.from, to: today };
   const prev = { from: addMonths(fy.from, -12), to: addMonths(today, -12) };
   const a = books.pnl(cur), b = books.pnl(prev);

@@ -116,26 +116,26 @@ export function rentBars(books, period) {
 }
 
 // Year on year, as the old app's YOY tabs showed it: the last three
-// financial years (April to March) side by side, in total and month by month.
+// calendar years (January to December) side by side, in total and month by month.
 // business: all / tea / rental / home. Income and costs are counted as in the
 // profit report (deposits, advances and equipment purchases are not income or
 // cost; equipment is spread over its life).
-const FY_MONTHS = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar'];
+const YEAR_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export function yearOnYear(books, business = 'all', count = 3) {
   const biz = business === 'all' ? undefined : business;
   const today = books.today;
-  const y0 = Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) >= 4 ? 0 : 1);
+  const y0 = Number(today.slice(0, 4));
   const years = [];
   for (let k = count - 1; k >= 0; k--) {
     const start = y0 - k;
-    const from = `${start}-04-01`;
-    const end = `${start + 1}-03-31`;
+    const from = `${start}-01-01`;
+    const end = `${start}-12-31`;
     const to = end < today ? end : today;
-    const label = `${start}-${String(start + 1).slice(2)}`;
+    const label = `${start}`;
     const pl = books.pnl({ from, to }, { business: biz });
     const ds = books.deliveries.filter((d) => inRange(d.date, { from, to }));
-    const months = FY_MONTHS.map((m, i) => {
-      const mk = `${i < 9 ? start : start + 1}-${String(((i + 3) % 12) + 1).padStart(2, '0')}`;
+    const months = YEAR_MONTHS.map((m, i) => {
+      const mk = `${start}-${String(i + 1).padStart(2, '0')}`;
       if (mk > monthKey(today)) return { mk, income: null, costs: null, profit: null, kg: null };
       const mp = monthPeriod(mk);
       const p = books.pnl(mp, { business: biz });
@@ -150,5 +150,5 @@ export function yearOnYear(books, business = 'all', count = 3) {
   }
   const change = (now, was) => (was ? r2(((now - was) / Math.abs(was)) * 100) : null);
   years.forEach((y, i) => { if (i) { const p = years[i - 1]; y.vs = { income: change(y.income, p.income), costs: change(y.costs, p.costs), profit: change(y.profit, p.profit), kg: change(y.kg, p.kg) }; } });
-  return { years, monthNames: FY_MONTHS };
+  return { years, monthNames: YEAR_MONTHS };
 }

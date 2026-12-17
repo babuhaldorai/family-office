@@ -25,7 +25,7 @@ export function PeriodPicker({ state, presets }) {
   const opts = presets ? PRESETS.filter(([k]) => presets.includes(k)) : PRESETS;
   return (
     <div className="v2-stack" style={{ gap: 8 }}>
-      <div className="v2-periodh"><span className="v2-lab">Period</span><span>{preset === 'custom' ? '' : period.label}{preset === 'year' || preset === 'lastYear' ? ' (April to March)' : ''}</span></div>
+      <div className="v2-periodh"><span className="v2-lab">Period</span><span>{preset === 'custom' ? '' : period.label}{preset === 'year' || preset === 'lastYear' ? ' (January to December)' : ''}</span></div>
       <Chips small scroll label="Period" options={opts} value={preset} onChange={setPreset} />
       {preset === 'custom' && (
         <div className="v2-cols">

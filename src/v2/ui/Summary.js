@@ -83,7 +83,7 @@ export function Forecast({ label, value, up, note }) {
 
 const arrow = (v) => (v == null ? '' : `${v >= 0 ? '▲' : '▼'} ${Math.abs(v).toFixed(1)}%`);
 
-// The old YOY tabs: three financial years side by side, then month by month.
+// The old YOY tabs: three calendar years side by side, then month by month.
 // segments: chips to switch business (Overview); kg: show leaf (Tea)
 export function YearOnYear({ business: fixed, segments, kg }) {
   const { books } = useData();
@@ -99,7 +99,7 @@ export function YearOnYear({ business: fixed, segments, kg }) {
   return (
     <>
       {segments && <Chips small scroll label="Business" options={[['all', 'All'], ['tea', 'Tea'], ['rental', 'Rentals'], ['home', 'Homes']]} value={seg} onChange={setSeg} />}
-      <Muted>Financial years, April to March. The current year runs to today, so it is not yet complete.</Muted>
+      <Muted>Calendar years, January to December. The current year runs to today, so it is not yet complete.</Muted>
       <div className="v2-yoy">
         {y.years.map((yr) => (
           <Card key={yr.label} title={`${yr.label}${yr.partial ? ' (so far)' : ''}`}>

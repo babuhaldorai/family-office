@@ -79,11 +79,10 @@ export function monthsFrom(startMk, endMk) {
   return out;
 }
 
-// Indian financial year (Apr–Mar) containing the date.
-export function fyBounds(d) {
-  const [y, m] = parts(d);
-  const start = m >= 4 ? y : y - 1;
-  return { from: `${start}-04-01`, to: `${start + 1}-03-31`, label: `Apr ${start} – Mar ${start + 1}` };
+// The calendar year (January to December) containing the date (owner's choice, 17 Dec 2026).
+export function yearBounds(d) {
+  const [y] = parts(d);
+  return { from: `${y}-01-01`, to: `${y}-12-31`, label: `${y}` };
 }
 
 export function periodFor(preset, today) {
@@ -94,8 +93,8 @@ export function periodFor(preset, today) {
       const p = monthKey(addMonths(mk + '-01', -1));
       return { from: p + '-01', to: addDays(mk + '-01', -1), label: fmtMonth(p) };
     }
-    case 'year': return fyBounds(today);
-    case 'lastYear': return fyBounds(addMonths(fyBounds(today).from, -6));
+    case 'year': return yearBounds(today);
+    case 'lastYear': return yearBounds(addMonths(yearBounds(today).from, -6));
     case 'all': default: return { from: '2000-01-01', to: '2099-12-31', label: 'All time' };
   }
 }

@@ -1,7 +1,7 @@
 // Planning ahead, from your own records only: which field to harvest next,
 // how much to expect, how many workers, and how much manure to have ready.
 // Every figure is a typical value from recent history, and says so.
-import { r2, num, sum, addDays, daysBetween, fmtDate, inr, fyBounds } from './util';
+import { r2, num, sum, addDays, daysBetween, fmtDate, inr, yearBounds } from './util';
 import { fieldPlan, doBetter, forecastNextMonth, beforeAfter } from './insights';
 
 const median = (xs) => { const a = xs.filter((x) => Number.isFinite(x)).sort((p, q) => p - q); if (!a.length) return null; const m = Math.floor(a.length / 2); return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
@@ -91,12 +91,12 @@ export function pendingWork(books) {
 // to paste into any AI assistant for a second opinion.
 export function summaryForAI(books) {
   const today = books.today;
-  const fy = fyBounds(today);
+  const fy = yearBounds(today);
   const p = books.pnl({ from: fy.from, to: today });
   const prev = books.pnl({ from: addDays(fy.from, -365), to: addDays(today, -365) });
   const L = [];
   const money = (m) => [...m.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `  ${k}: ${inr(v)}`);
-  L.push(`Family business summary as of ${fmtDate(today)} (India; financial year from ${fmtDate(fy.from)}). Amounts in Indian rupees.`, '');
+  L.push(`Family business summary as of ${fmtDate(today)} (India; year from ${fmtDate(fy.from)}). Amounts in Indian rupees.`, '');
   L.push('THIS YEAR SO FAR', `Income ${inr(p.incomeTotal)}, regular costs ${inr(p.regular)}, one-time costs ${inr(p.oneTimeTotal)}, profit ${inr(p.profit)}.`,
     `Same period last year: income ${inr(prev.incomeTotal)}, regular costs ${inr(prev.regular)}, profit ${inr(prev.profit)}.`, 'Income by type:', ...money(p.income), 'Costs by type:', ...money(p.expense), '');
   L.push('TEA FIELDS (this year, valued on the harvest date)');

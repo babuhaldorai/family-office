@@ -2,7 +2,7 @@ import { buildBooks } from './books';
 import { sampleData, SAMPLE_TODAY } from './sample';
 import { monthlySeries, momChange, findOutliers, forecastNext, teaFlags, rentalFlags } from './flags';
 import { yearOnYear } from './analytics';
-import { sum, r2, monthKey } from './util';
+import { sum, r2, monthKey, periodFor } from './util';
 
 const b = buildBooks(sampleData(), SAMPLE_TODAY);
 
@@ -56,7 +56,7 @@ describe('flags from the sample books', () => {
 });
 
 describe('year on year', () => {
-  test('three financial years, the last one up to today, each agreeing with the profit report', () => {
+  test('three calendar years, the last one up to today, each agreeing with the profit report', () => {
     const y = yearOnYear(b);
     expect(y.years).toHaveLength(3);
     const last = y.years[2];
@@ -65,6 +65,16 @@ describe('year on year', () => {
     const p = b.pnl({ from: last.from, to: last.to });
     expect(last.income).toBe(r2(p.incomeTotal));
     expect(last.profit).toBe(p.profit);
+  });
+  test('years run January to December', () => {
+    const y = yearOnYear(b);
+    const last = y.years[2];
+    expect(last.from).toBe(`${SAMPLE_TODAY.slice(0, 4)}-01-01`);
+    expect(last.label).toBe(SAMPLE_TODAY.slice(0, 4));
+    expect(y.monthNames[0]).toBe('Jan');
+    expect(last.months[0].mk).toBe(`${SAMPLE_TODAY.slice(0, 4)}-01`);
+    expect(periodFor('year', '2026-02-10')).toMatchObject({ from: '2026-01-01', to: '2026-12-31' });
+    expect(periodFor('lastYear', '2026-02-10')).toMatchObject({ from: '2025-01-01', to: '2025-12-31' });
   });
   test('the months of a year add up to the year', () => {
     yearOnYear(b, 'tea').years.forEach((yr) => {

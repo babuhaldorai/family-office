@@ -42,7 +42,8 @@ India time. The owner is not a developer; all changes are made by an AI tool.
   forecasts (`core/flags.js`, tested), with Plan ahead and Do better as tabs. Admin = the old Settings,
   each part a tab. The AI is asked for the old style: 5–8 short bullet points, most important first
   (`core/ai.js`). Old addresses (`/reports/*`, `/settings/*`, `/tea/fields`, `/tea/equipment`) still work.
-  Year on year uses financial years (April to March), `yearOnYear` in `core/analytics.js`.
+  Year on year, "This year" and "Last year" use calendar years, January to December (owner, 17 Dec 2026),
+  `yearOnYear` in `core/analytics.js`, `yearBounds` in `core/util.js`.
 - Screen sizes: phone layout (bottom menu) below 900px, side menu from 900px. Pages widen to 1480px
   (forms 720px) from 1400px. A `Table` that does not fit its box switches to stacked blocks by itself
   (measured, so it works at any width); Home's boxes flow into two columns from 1200px.
