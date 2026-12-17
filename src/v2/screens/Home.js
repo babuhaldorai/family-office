@@ -114,24 +114,22 @@ export function TodoBody() {
   );
 }
 
-// The dark green header from the Figma design: date, title and quick buttons.
-export function HomeHero({ title = 'Overview', sub = 'Your estate at a glance.' }) {
+// The dark green header from the Figma design, as one slim band (owner, 17 Dec 2026:
+// the tall version took too much room): date and title on the left, quick buttons on the right.
+export function HomeHero({ title = 'Overview' }) {
   const { today, can } = useData();
   return (
-    <section className="v2-hero">
+    <section className="v2-hero slim">
       <div className="v2-hero-art" aria-hidden="true"><img src={contours} alt="" /></div>
-      <div className="v2-hero-top">
+      <div className="v2-hero-title">
         <span className="v2-hero-date">{fmtDate(today, { dow: true })}</span>
-        <a className="v2-btn sm" href={href('/admin')}>Admin</a>
+        <h1 className="v2-h">{title}</h1>
       </div>
-      <h1 className="v2-h">{title}</h1>
-      <div className="v2-hero-sub">{sub}</div>
       {can.harvest && (
         <div className="v2-hero-acts">
-          <span className="v2-hero-lab">Add something</span>
-          <a className="v2-btn light" href={href('/harvest')}>+ Today's harvest</a>
-          {can.write && <a className="v2-btn" href={href('/pay')}>Payment in or out</a>}
-          <a className="v2-btn" href={href('/tea/maintenance')}>Field work</a>
+          <a className="v2-btn sm light" href={href('/harvest')}><span className="v2-long">+ Today's harvest</span><span className="v2-short">+ Harvest</span></a>
+          {can.write && <a className="v2-btn sm" href={href('/pay')}>Payment<span className="v2-long"> in or out</span></a>}
+          <a className="v2-btn sm" href={href('/tea/maintenance')}>Field work</a>
         </div>
       )}
     </section>

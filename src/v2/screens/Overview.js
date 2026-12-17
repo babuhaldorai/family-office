@@ -22,7 +22,7 @@ export default function Overview({ tab, sub, query = {} }) {
   const ps = usePeriod(today, query.all ? 'all' : 'year');
   return (
     <Page title="Overview" bare>
-      <HomeHero title="Overview" sub={can.money ? 'Dashboard · Reports · Year on year' : 'Your estate at a glance.'} />
+      <HomeHero title="Overview" />
       {tabs.length > 1 && <Tabs tabs={tabs} value={shown} onChange={(t) => go(t === 'dashboard' ? '/' : '/overview/' + t)} />}
       {!can.money && tab && tab !== 'todo' && tab !== 'dashboard' && <Card><Muted>Reports are not available for your access level.</Muted></Card>}
       {shown === 'dashboard' && (empty ? <GettingStarted /> : <Dashboard />)}
