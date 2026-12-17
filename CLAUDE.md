@@ -35,8 +35,7 @@ India time. The owner is not a developer; all changes are made by an AI tool.
   from the old app"): the old app's menu — Overview, Tea Plantation, Rental Homes, Homes & Expenses,
   Insights, Admin — with the old tabs in each. Overview (`screens/Overview.js`): Dashboard (old KPI cards,
   segment cards with expense bars, full breakdown table, monthly chart) · Reports (`ReportsBody`) ·
-  Year on year · All entries · To do (the Figma Home body). Its dark green header is a slim band
-  (17 Dec 2026, owner: the tall one took too much room): date + title left, quick buttons right. Tea: Dashboard · Harvest log · Payments ·
+  Year on year · All entries · To do (the Figma Home body). Tea: Dashboard · Harvest log · Payments ·
   Tea account · Advances · Maintenance (field work, manure, equipment) · Analytics · People & fields ·
   Weather · Field leases · Year on year (`screens/TeaMore.js`). Rentals/Homes: `screens/Estates.js`.
   Insights (`screens/Insights.js`): AI recommendations at the top, then the old flags and next-month
