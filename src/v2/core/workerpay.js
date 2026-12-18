@@ -10,6 +10,26 @@ import { inRange, sum, r2 } from './util';
 const rateText = (m, unit) => [...m.entries()].sort((a, b) => b[1] - a[1])
   .map(([rate, n]) => `₹${Number.isInteger(rate) ? rate : rate.toFixed(2)}${unit(n)}`).join(', ');
 
+// one line per rate: per kg (kg, days, amount) and per day (days, amount)
+function rateLines(rows) {
+  const m = new Map();
+  rows.forEach((r) => {
+    if (r.kgRate > 0 && (r.netKg > 0 || r.kgWage > 0)) {
+      const k = `kg|${r.kgRate}`;
+      const x = m.get(k) || { kind: 'kg', rate: r.kgRate, kg: 0, dates: new Set(), amount: 0 };
+      x.kg = r2(x.kg + r.netKg); x.amount = r2(x.amount + r.kgWage); x.dates.add(r.date); m.set(k, x);
+    }
+    if (r.dayWage > 0) {
+      const rate = r2(r.dayWage / (r.days || 1));
+      const k = `day|${rate}`;
+      const x = m.get(k) || { kind: 'day', rate, kg: 0, days: 0, dates: new Set(), amount: 0 };
+      x.days = r2((x.days || 0) + (r.days || 1)); x.amount = r2(x.amount + r.dayWage); x.dates.add(r.date); m.set(k, x);
+    }
+  });
+  return [...m.values()].map(({ dates, ...x }) => ({ ...x, days: x.kind === 'kg' ? dates.size : x.days }))
+    .sort((a, b) => (a.kind === b.kind ? b.amount - a.amount : a.kind === 'kg' ? -1 : 1));
+}
+
 export function workerPayBreakdown(books, period) {
   const workers = books.workers.map((w) => {
     const rows = w.rows.filter((r) => inRange(r.date, period));
@@ -34,6 +54,7 @@ export function workerPayBreakdown(books, period) {
       dayDays: r2(sum(dayRows, (r) => r.days || 1)),
       dayWage: r2(sum(rows, (r) => r.dayWage)),
       dayRates: daysByRate.size ? rateText(daysByRate, (d) => ` a day${daysByRate.size > 1 ? ` × ${d}` : ''}`) : '',
+      byRate: rateLines(rows),
       kinds: kinds.join(' · ') || (pay.length || adv.length ? 'No work in this period' : ''),
       earned, owed, paidFor: r2(earned - owed),
       status: earned < 0.5 ? 'none' : owed < 0.5 ? 'paid' : owed > earned - 0.5 ? 'owed' : 'part',
@@ -55,8 +76,16 @@ export function workerPayBreakdown(books, period) {
   })).sort((a, b) => b.date.localeCompare(a.date));
 
   const t = (k) => r2(sum(workers, (w) => w[k]));
+  // every worker together, one line per rate
+  const all = new Map();
+  workers.forEach((w) => w.byRate.forEach((x) => {
+    const k = `${x.kind}|${x.rate}`;
+    const y = all.get(k) || { kind: x.kind, rate: x.rate, kg: 0, days: 0, amount: 0, workers: 0 };
+    y.kg = r2(y.kg + x.kg); y.days = r2(y.days + x.days); y.amount = r2(y.amount + x.amount); y.workers += 1; all.set(k, y);
+  }));
+  const byRate = [...all.values()].sort((a, b) => (a.kind === b.kind ? b.amount - a.amount : a.kind === 'kg' ? -1 : 1));
   return {
-    workers, fieldWork,
+    workers, fieldWork, byRate,
     totals: {
       days: sum(workers, (w) => w.days), kg: t('kg'), kgWage: t('kgWage'), dayDays: t('dayDays'), dayWage: t('dayWage'),
       earned: t('earned'), paidFor: t('paidFor'), owed: t('owed'), paidInPeriod: t('paidInPeriod'), advanceGiven: t('advanceGiven'),

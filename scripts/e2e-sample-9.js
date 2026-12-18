@@ -20,7 +20,7 @@ const n = (s) => Number(String(s).replace(/[₹,\s]/g, ''));
   for (let i = 0; i < count; i++) {
     const c = await rows.nth(i).locator('td').allInnerTexts();
     const e = n(c[6]); const p = n(c[7]); const o = c[8].trim() === '—' ? 0 : n(c[8]);
-    assert(/Harvest, by the kg/.test(c[0]) && /^₹6 a kg$/.test(c[3].trim()) && Math.abs(p + o - e) <= 1, `${c[0].split('\n')[0]}: ${c[1]} days, ${c[2]} kg at ${c[3]}, earned ${c[6]} = paid ${c[7]} + owed ${c[8]}`);
+    assert(/Harvest, by the kg/.test(c[0]) && /^₹6 × [\d.]+ kg \(\d+ days?\) = ₹[\d,]+$/.test(c[3].trim()) && n(c[3].split('=')[1]) === n(c[4]) && Math.abs(p + o - e) <= 1, `${c[0].split('\n')[0]}: ${c[1]} days, ${c[2]} kg at ${c[3]}, earned ${c[6]} = paid ${c[7]} + owed ${c[8]}`);
     earned += e; paid += p; owed += o;
   }
   const foot = await card.locator('tr.tot td').allInnerTexts();
@@ -28,6 +28,8 @@ const n = (s) => Number(String(s).replace(/[₹,\s]/g, ''));
   const t = await text();
   assert(new RegExp(`Still owed for it\\s*₹${owed.toLocaleString('en-IN')}`).test(t), 'the Still owed tile matches the table');
   assert(/Murugan[\s\S]*Part paid/.test(await card.innerText()), 'a worker with wages still due shows Part paid');
+  const br = await page.locator('.v2-card', { hasText: /By rate, all workers/i }).innerText();
+  assert(/₹6 a kg/.test(br) && new RegExp(`₹${earned.toLocaleString('en-IN')}`).test(br), 'By rate, all workers lists ₹6 a kg and adds up to what was earned');
   const fw = page.locator('.v2-card', { hasText: /Field work in this period/i });
   assert(/Weeding[\s\S]*3 people × 1 day × ₹450/.test(await fw.innerText()) && /8 bags × ₹200/.test(await fw.innerText()), 'field work is listed as group work with how it was paid');
   await page.getByRole('button', { name: 'This year' }).click(); await page.waitForTimeout(300);

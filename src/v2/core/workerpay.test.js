@@ -49,6 +49,12 @@ describe('worker wages for a period', () => {
     expect(lak.days).toBe(2);
     expect(lak.rates).toBe('₹6.50 on 40.0 kg, ₹6 on 30.0 kg');
     expect(lak.kgWage).toBe(Math.round(40 * 6.5) + 30 * 6);
+    expect(lak.byRate).toEqual([
+      { kind: 'kg', rate: 6.5, kg: 40, days: 1, amount: 260 },
+      { kind: 'kg', rate: 6, kg: 30, days: 1, amount: 180 },
+    ]);
+    expect(p.byRate.find((x) => x.kind === 'day')).toMatchObject({ rate: 500, days: 1, amount: 500, workers: 1 });
+    expect(r2(sum(p.byRate, (x) => x.amount))).toBe(p.totals.earned);
     const sel = p.workers.find((x) => x.name === 'Selvi');
     expect(sel.dayWage).toBe(500);
     expect(sel.dayDays).toBe(1);

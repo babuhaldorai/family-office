@@ -629,3 +629,6 @@
 .v2-avgrate em { font-style: normal; color: var(--muted, #667); font-size: 13px; width: 100%; }
 .v2-tile.warn { background: var(--amber-l); border-color: var(--amber-l); }
 .v2-tile.warn .v2-tile-v { color: var(--amber-d); }
+
+/* Worker wages: one line per rate */
+.v2-ratelines { display: grid; gap: 2px; font-size: 13px; white-space: nowrap; }

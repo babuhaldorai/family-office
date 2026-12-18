@@ -6,10 +6,16 @@ import { useData } from '../data/DataContext';
 import { Card, Tag, Table, Muted, go, href, download } from '../ui/kit';
 import { usePeriod, PeriodPicker } from '../ui/Period';
 import { workerPayBreakdown } from '../core/workerpay';
-import { inr, fmtDate, toCSV } from '../core/util';
+import { inr, fmtDate, toCSV, sum } from '../core/util';
 
 const STATUS = { paid: ['g', 'Paid'], part: ['', 'Part paid'], owed: ['', 'Owed'], none: ['n', '—'] };
 const rs = (v) => inr(Math.round(v));
+const rateF = (r) => `₹${Number.isInteger(r) ? r : r.toFixed(2)}`;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+// "₹6 × 120.0 kg (5 days) = ₹720" or "Daily wage ₹500 × 2 days = ₹1,000"
+const rateLine = (x) => (x.kind === 'kg'
+  ? `${rateF(x.rate)} × ${x.kg.toFixed(1)} kg (${plural(x.days, 'day', 'days')}) = ${rs(x.amount)}`
+  : `Daily wage ${rateF(x.rate)} × ${plural(x.days, 'day', 'days')} = ${rs(x.amount)}`);
 
 export default function WorkerWages() {
   const { books, today } = useData();
@@ -17,8 +23,8 @@ export default function WorkerWages() {
   const p = useMemo(() => workerPayBreakdown(books, ps.period), [books, ps.period]);
   const t = p.totals;
   const csv = () => download(`worker-wages-${ps.period.from}-to-${ps.period.to}.csv`, toCSV([
-    ['Worker', 'Kind of work', 'Harvest days', 'Net kg', 'Rate(s)', 'By the kg', 'Daily-wage days', 'Daily rate(s)', 'Daily wages', 'Earned', 'Paid', 'Still owed', 'Status'],
-    ...p.workers.map((w) => [w.name, w.kinds, w.days, w.kg, w.rates, w.kgWage, w.dayDays, w.dayRates, w.dayWage, w.earned, w.paidFor, w.owed, STATUS[w.status][1]]),
+    ['Worker', 'Kind of work', 'Harvest days', 'Net kg', 'Rate(s)', 'By rate', 'By the kg', 'Daily-wage days', 'Daily rate(s)', 'Daily wages', 'Earned', 'Paid', 'Still owed', 'Status'],
+    ...p.workers.map((w) => [w.name, w.kinds, w.days, w.kg, w.rates, w.byRate.map(rateLine).join('; '), w.kgWage, w.dayDays, w.dayRates, w.dayWage, w.earned, w.paidFor, w.owed, STATUS[w.status][1]]),
   ]));
   return (
     <>
@@ -39,7 +45,7 @@ export default function WorkerWages() {
             key: w.id,
             cells: [
               <><strong>{w.name}</strong>{w.kinds && <div className="v2-muted">{w.kinds}</div>}</>,
-              String(w.days), w.kg ? w.kg.toFixed(1) : '—', w.rates || '—',
+              String(w.days), w.kg ? w.kg.toFixed(1) : '—', w.byRate.length ? <div className="v2-ratelines">{w.byRate.map((x) => <div key={x.kind + x.rate}>{rateLine(x)}</div>)}</div> : '—',
               w.kgWage ? rs(w.kgWage) : '—',
               w.dayWage ? <>{rs(w.dayWage)}<div className="v2-muted">{w.dayDays} {w.dayDays === 1 ? 'day' : 'days'} · {w.dayRates}</div></> : '—',
               <strong>{rs(w.earned)}</strong>, rs(w.paidFor), w.owed > 0.5 ? <strong>{rs(w.owed)}</strong> : '—',
@@ -51,6 +57,16 @@ export default function WorkerWages() {
           <Muted>Money that moved in {ps.period.label}: {rs(t.paidInPeriod)} paid in wages{t.advanceGiven > 0 ? `, ${rs(t.advanceGiven)} given as advances` : ''}. “Paid” above counts payments made at any time for this period's work; payments clear the oldest days first.</Muted>
         )}
       </Card>
+
+      {p.byRate.length > 0 && (
+        <Card title="By rate, all workers">
+          <div className="v2-muted v2-ct-sub">How much of the harvest wages went at each rate in {ps.period.label}</div>
+          <Table head={['Rate', { label: 'Workers', r: 1 }, { label: 'Days', r: 1 }, { label: 'Net kg', r: 1 }, { label: 'Amount', r: 1 }]}
+            rows={p.byRate.map((x) => ({ key: x.kind + x.rate, cells: [<strong>{x.kind === 'kg' ? `${rateF(x.rate)} a kg` : `Daily wage ${rateF(x.rate)}`}</strong>, String(x.workers), String(x.days), x.kind === 'kg' ? x.kg.toFixed(1) : '—', rs(x.amount)] }))}
+            foot={['Total', '', '', t.kg.toFixed(1), rs(sum(p.byRate, (x) => x.amount))]} />
+          <Muted>Days at a per-kg rate are harvest days; a worker paid two rates on the same day counts that day under each.</Muted>
+        </Card>
+      )}
 
       <Card title="Field work in this period" right={<a className="v2-more" href={href('/tea/maintenance')}>Maintenance ↗</a>}>
         <div className="v2-muted v2-ct-sub">Weeding, pruning, manure and other work is recorded as a group (people × days × rate), not by name.</div>

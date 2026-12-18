@@ -91,6 +91,9 @@ a different per-kg rate on one harvest in -8, Tea → Worker wages in -9).
   by the kg, daily-wage days/rate/amount, kind of work, earned, paid for that work, still owed, status
   (payments clear the oldest days first, as everywhere). Field work is recorded as a group (people ×
   days × rate, not by name), so it is listed below as group work with its own paid/owed status.
+  Each worker's Rate column lists one line per rate with its money ("₹6 × 363.0 kg (6 days) = ₹2,178",
+  "Daily wage ₹500 × 2 days = ₹1,000"), and "By rate, all workers" totals workers, days, kg and amount per
+  rate (`byRate` in `core/workerpay.js`).
 - The agent rate is usually unknown at harvest time; it is entered when the agent pays.
 - A worker's per-kg rate can differ on one harvest only (18 Dec 2026): harvest form → Rates and expenses →
   "Different ₹ per kg for someone today?" (worker, rate, Why? — required). Saved as `kgRates[worker]` plus
