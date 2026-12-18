@@ -65,8 +65,8 @@ REACT_APP_DEMO=1 CI=true npx react-scripts build
 Then serve `build/` on port 4173 and run `scripts/smoke-sample.js` and `scripts/e2e-sample*.js`
 with Playwright. Sample mode uses made-up data in memory and never touches Firebase.
 `scripts/rules-emulator-test.js` checks the database rules on the Firestore emulator.
-Sample tests: `smoke-sample.js`, `e2e-sample.js` to `e2e-sample-8.js` (the what-if page is in -7,
-a different per-kg rate on one harvest in -8).
+Sample tests: `smoke-sample.js`, `e2e-sample.js` to `e2e-sample-9.js` (the what-if page is in -7,
+a different per-kg rate on one harvest in -8, Tea → Worker wages in -9).
 
 ## Decisions the owner made (do not undo without asking)
 - Harvest form is laid out like the paper slip, one compact row per worker (24 Nov 2026):
