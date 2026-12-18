@@ -11,13 +11,14 @@ import { equipmentOps, removeWithPayments } from '../data/actions';
 import { useDelete } from '../data/useDelete';
 import { TeaDashboard, Advances, Maintenance, TeaAnalytics, Weather, Leases } from './TeaMore';
 import { YearOnYear } from '../ui/Summary';
+import WorkerWages from './WorkerWages';
 
 const STATUS = { paid: ['g', 'Agent paid'], part: ['', 'Part paid'], due: ['', 'Agent to pay'], norate: ['', 'Rate not known'] };
 // Tabs in the old app's order (owner's choice, 16 Dec 2026)
-const TABS = [['dashboard', 'Dashboard'], ['harvest', 'Harvest log'], ['payments', 'Payments'], ['account', 'Tea account'], ['advances', 'Advances'], ['maintenance', 'Maintenance'], ['analytics', 'Analytics'], ['people', 'People & fields'], ['weather', 'Weather'], ['leases', 'Field leases'], ['yoy', 'Year on year']];
+const TABS = [['dashboard', 'Dashboard'], ['harvest', 'Harvest log'], ['payments', 'Payments'], ['wages', 'Worker wages'], ['account', 'Tea account'], ['advances', 'Advances'], ['maintenance', 'Maintenance'], ['analytics', 'Analytics'], ['people', 'People & fields'], ['weather', 'Weather'], ['leases', 'Field leases'], ['yoy', 'Year on year']];
 const ENTRY_TABS = ['harvest', 'maintenance', 'people', 'weather'];
 const ALIAS = { fields: 'people', equipment: 'maintenance' };
-const TITLES = { dashboard: 'Tea Plantation', harvest: 'Harvest log', payments: 'Payments', account: 'Tea account', advances: 'Advances', maintenance: 'Maintenance', analytics: 'Analytics', people: 'People & fields', weather: 'Weather', leases: 'Field leases', yoy: 'Year on year' };
+const TITLES = { dashboard: 'Tea Plantation', harvest: 'Harvest log', payments: 'Payments', wages: 'Worker wages', account: 'Tea account', advances: 'Advances', maintenance: 'Maintenance', analytics: 'Analytics', people: 'People & fields', weather: 'Weather', leases: 'Field leases', yoy: 'Year on year' };
 
 export default function Tea({ tab }) {
   const { can } = useData();
@@ -34,6 +35,7 @@ export default function Tea({ tab }) {
       {shown === 'harvest' ? <HarvestLog tabBar={tabBar} /> : <Card>{tabBar}</Card>}
       {shown === 'dashboard' && <TeaDashboard />}
       {shown === 'payments' && <TeaPayments />}
+      {shown === 'wages' && <WorkerWages />}
       {shown === 'account' && <Account />}
       {shown === 'advances' && <Advances />}
       {shown === 'maintenance' && <Maintenance manure={can.money ? <Manure /> : null} equipment={can.money ? <><div className="v2-flab">Equipment</div><Equipment /></> : null} />}

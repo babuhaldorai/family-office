@@ -627,3 +627,5 @@
 .v2-avgrate { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--tint, #EEF3EA); }
 .v2-avgrate strong { font-size: 18px; }
 .v2-avgrate em { font-style: normal; color: var(--muted, #667); font-size: 13px; width: 100%; }
+.v2-tile.warn { background: var(--amber-l); border-color: var(--amber-l); }
+.v2-tile.warn .v2-tile-v { color: var(--amber-d); }

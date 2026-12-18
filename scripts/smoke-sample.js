@@ -4,7 +4,7 @@ const routes = ['/', '/harvest', '/harvest/d5', '/pay', '/pay?type=worker&party=
  '/tea', '/tea/account', '/tea/fields', '/tea/people', '/tea/equipment', '/field/f2', '/field/f1/work', '/field/f1/work?add=manure', '/field/f1/money', '/field/f3/lease', '/field/f1/lease', '/stock', '/stock/s1', '/mix', '/apply', '/apply?field=f2', '/worker/w1', '/worker/w3',
  '/rentals', '/homes', '/property/p1', '/property/p3', '/reports', '/reports/charts', '/reports/plan', '/reports/better', '/reports/fields', '/reports/agents', '/reports/workers', '/reports/rentals', '/reports/entries',
  '/overview/reports', '/overview/yoy', '/overview/entries', '/overview/todo', '/insights', '/insights/plan', '/insights/better', '/insights/whatif', '/reports/whatif',
- '/tea/dashboard', '/tea/harvest', '/tea/payments', '/tea/advances', '/tea/maintenance', '/tea/analytics', '/tea/weather', '/tea/leases', '/tea/yoy',
+ '/tea/dashboard', '/tea/harvest', '/tea/payments', '/tea/wages', '/tea/advances', '/tea/maintenance', '/tea/analytics', '/tea/weather', '/tea/leases', '/tea/yoy',
  '/rentals/properties', '/rentals/tenants', '/rentals/transactions', '/rentals/yoy', '/homes/homes', '/homes/expenses', '/homes/categories', '/homes/yoy',
  '/admin', '/admin/device', '/settings', '/settings/lists', '/settings/users', '/settings/backup', '/settings/checks', '/settings/history', '/settings/bin', '/settings/import', '/settings/reminders', '/settings/ai'];
 (async () => {

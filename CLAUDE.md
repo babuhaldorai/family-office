@@ -86,6 +86,11 @@ a different per-kg rate on one harvest in -8).
   (deduction at or below farm average), above a daily target, busy months, attendance bonus, and when
   the agent pays at least the usual average. Daily target and bonus days default to a typical worker's
   day and month in the records. It suggests only offers someone would actually earn.
+- Tea → Worker wages (18 Dec 2026, `screens/WorkerWages.js`, data in `core/workerpay.js`, tested): for a
+  period, one row per worker — harvest days, net kg, rate(s) (with kg at each when more than one), wages
+  by the kg, daily-wage days/rate/amount, kind of work, earned, paid for that work, still owed, status
+  (payments clear the oldest days first, as everywhere). Field work is recorded as a group (people ×
+  days × rate, not by name), so it is listed below as group work with its own paid/owed status.
 - The agent rate is usually unknown at harvest time; it is entered when the agent pays.
 - A worker's per-kg rate can differ on one harvest only (18 Dec 2026): harvest form → Rates and expenses →
   "Different ₹ per kg for someone today?" (worker, rate, Why? — required). Saved as `kgRates[worker]` plus
