@@ -52,3 +52,39 @@ describe('to-dos from a harvest', () => {
     expect(ops[1].data.about).toBe('Harvest · Road field · Sat 21 Nov');
   });
 });
+
+describe('a different per-kg rate on one harvest', () => {
+  const d = b.deliveries[b.deliveries.length - 1];
+  const pickers = [...new Set(d.bags.map((x) => x.workerId))];
+  const wid = pickers[0];
+  const base = { id: d.id, date: d.date, fieldId: d.fieldId, agentId: d.agentId, bags: d.bags.map((x) => ({ kg: x.kg, workerId: x.workerId })), bagDed: d.bagDed, waterDed: d.waterDed, otherDed: d.otherDed, dayWork: [] };
+  test('is saved for that worker only, with the reason, and the wage uses it', () => {
+    const res = deliveryOps({ ...base, special: [{ workerId: wid, kgRate: '7', reason: 'Steep slope' }] }, b);
+    expect(res.error).toBeUndefined();
+    const saved = res.ops[0].data;
+    expect(saved.kgRates[wid]).toBe(7);
+    expect(saved.rateNotes).toEqual({ [wid]: 'Steep slope' });
+    pickers.slice(1).forEach((other) => expect(saved.kgRates[other]).toBe(d.kgRates?.[other] ?? 6));
+    const b2 = buildBooks({ ...raw, deliveries: raw.deliveries.map((x) => (x.id === d.id ? saved : x)) }, SAMPLE_TODAY);
+    const w = b2.deliveryById.get(d.id).workers.find((x) => x.workerId === wid);
+    expect(w.kgRate).toBe(7);
+    expect(w.rateNote).toBe('Steep slope');
+  });
+  test('needs a reason and a rate above zero', () => {
+    expect(deliveryOps({ ...base, special: [{ workerId: wid, kgRate: '7', reason: ' ' }] }, b).error).toMatch(/Say why/);
+    expect(deliveryOps({ ...base, special: [{ workerId: wid, kgRate: '0', reason: 'x' }] }, b).error).toMatch(/above ₹0/);
+  });
+  test('a blank row is ignored, and taking the rate off on edit goes back to the usual rate', () => {
+    expect(deliveryOps({ ...base, special: [{ workerId: wid, kgRate: '', reason: '' }] }, b).ops[0].data.rateNotes).toBeUndefined();
+    const withSpecial = { ...b.deliveryById.get(d.id), kgRates: { ...d.kgRates, [wid]: 9 }, rateNotes: { [wid]: 'Bonus' } };
+    const books2 = { ...b, deliveryById: new Map([...b.deliveryById, [d.id, withSpecial]]) };
+    const saved = deliveryOps({ ...base, special: [] }, books2).ops[0].data;
+    expect(saved.kgRates[wid]).toBe(6);
+    expect(saved.rateNotes).toBeUndefined();
+  });
+  test('a worker on daily wage that day is not paid per kg, whatever rate was typed', () => {
+    const saved = deliveryOps({ ...base, dayWork: [{ workerId: wid, days: '1', dayRate: '500' }], special: [{ workerId: wid, kgRate: '8', reason: 'x' }] }, b).ops[0].data;
+    expect(saved.kgRates[wid]).toBe(0);
+    expect(saved.rateNotes).toBeUndefined();
+  });
+});

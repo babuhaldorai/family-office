@@ -4,7 +4,7 @@
 // the rate it puts on its deliveries).
 import { photosOf, photosToSave } from '../core/photos';
 import { r2, num, uid, sum } from '../core/util';
-import { kgRateFor, workCost } from '../core/books';
+import { harvestKgRates, workCost } from '../core/books';
 
 const clean = (o) => {
   if (Array.isArray(o)) return o.map(clean);
@@ -36,13 +36,11 @@ export function deliveryOps(form, books) {
 
   const existing = form.id ? books.deliveryById.get(form.id) : null;
   const dayWork = (form.dayWork || []).filter((w) => w.workerId && num(w.days) > 0).map((w) => ({ workerId: w.workerId, days: num(w.days), dayRate: num(w.dayRate) }));
-  // freeze today's per-kg rate on the delivery, so a later change to a worker's
-  // rate does not rewrite the wages of past harvests
-  const kgRates = {};
-  [...new Set(bags.map((b) => b.workerId))].forEach((wid) => {
-    const dayPaid = dayWork.some((w) => w.workerId === wid && form.dayOnly !== false);
-    kgRates[wid] = dayPaid ? 0 : existing?.kgRates?.[wid] ?? kgRateFor(books.personById.get(wid));
-  });
+  // each worker's per-kg rate, frozen on the delivery (a different rate for
+  // this harvest only needs a reason)
+  const rates = harvestKgRates({ pickers: [...new Set(bags.map((b) => b.workerId))], dayWork, special: form.special || [], existing, personById: books.personById });
+  if (rates.error) return { error: rates.error };
+  const { kgRates } = rates;
   // optional: the slip's own deduction for each worker
   let dedBy;
   if (form.dedBy) {
@@ -63,7 +61,7 @@ export function deliveryOps(form, books) {
     rainMm: form.rainMm === '' || form.rainMm == null ? null : num(form.rainMm),
     rate: rateGiven ? num(form.rate) : null,
     rateBy: rateGiven && existing && existing.rate === num(form.rate) ? existing.rateBy || null : null,
-    kgRates, dayWork, machine: !!form.machine, note: form.note || '',
+    kgRates, rateNotes: Object.keys(rates.rateNotes).length ? rates.rateNotes : undefined, dayWork, machine: !!form.machine, note: form.note || '',
     dedBy, photos: photosToSave(form.photos !== undefined ? form.photos : photosOf(existing)),
     createdAt: existing?.createdAt,
   };

@@ -86,6 +86,34 @@ export function agentConflicts(fieldId, agentLinks, deliveries) {
 export const kgRateFor = (person) =>
   person && person.payBasis === 'day' ? 0 : num(person?.kgRate ?? DEFAULT_KG_RATE);
 
+// The per-kg rate of each worker on one harvest, frozen on the harvest so a
+// later change to a worker's usual rate does not rewrite past wages.
+// special: [{ workerId, kgRate, reason }] — a different rate for this harvest
+// only, which needs a reason. A worker on daily wage that day gets 0.
+// When editing, a special rate that is taken off goes back to the usual rate.
+export function harvestKgRates({ pickers, dayWork = [], special = [], existing = null, personById = new Map() }) {
+  const kgRates = {};
+  const rateNotes = {};
+  const onDay = (wid) => dayWork.some((w) => w.workerId === wid && num(w.days) > 0);
+  for (const s of special) {
+    if (!s.workerId || !pickers.includes(s.workerId) || onDay(s.workerId)) continue;
+    if (s.kgRate === '' || s.kgRate == null) continue;
+    const name = personById.get(s.workerId)?.name || 'a worker';
+    if (!(num(s.kgRate) > 0)) return { error: `Type a rate above ₹0 for ${name}, or remove the different rate.` };
+    if (!String(s.reason || '').trim()) return { error: `Say why ${name} gets ₹${num(s.kgRate)} a kg on this harvest.` };
+    kgRates[s.workerId] = num(s.kgRate);
+    rateNotes[s.workerId] = String(s.reason).trim();
+  }
+  pickers.forEach((wid) => {
+    if (!wid) return;
+    if (onDay(wid)) { kgRates[wid] = 0; delete rateNotes[wid]; return; }
+    if (kgRates[wid] != null) return;
+    const wasSpecial = existing?.rateNotes?.[wid];
+    kgRates[wid] = !wasSpecial && existing?.kgRates?.[wid] != null ? num(existing.kgRates[wid]) : kgRateFor(personById.get(wid));
+  });
+  return { kgRates, rateNotes };
+}
+
 // ── One delivery (a harvest day to one agent from one field) ────────────────
 // Bags are weighed individually; the agent's deduction is one figure for the
 // whole delivery. Net kg is shared between workers by the weight each picked,
@@ -119,7 +147,7 @@ export function computeDelivery(d, personById = new Map()) {
     const rate = d.kgRates && d.kgRates[id] != null ? num(d.kgRates[id]) : kgRateFor(personById.get(id));
     const override = d.wageOverride && d.wageOverride[id] != null ? num(d.wageOverride[id]) : null;
     const kgWage = override != null ? override : Math.round(exact * rate);
-    rows.set(id, { workerId: id, grossKg: g, netKg, kgRate: rate, kgWage, dayWage: 0, days: 0 });
+    rows.set(id, { workerId: id, grossKg: g, netKg, kgRate: rate, rateNote: (d.rateNotes && d.rateNotes[id]) || '', kgWage, dayWage: 0, days: 0 });
   });
   (d.dayWork || []).forEach((w) => {
     const id = w.workerId || '';

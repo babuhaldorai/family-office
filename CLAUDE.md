@@ -65,7 +65,8 @@ REACT_APP_DEMO=1 CI=true npx react-scripts build
 Then serve `build/` on port 4173 and run `scripts/smoke-sample.js` and `scripts/e2e-sample*.js`
 with Playwright. Sample mode uses made-up data in memory and never touches Firebase.
 `scripts/rules-emulator-test.js` checks the database rules on the Firestore emulator.
-Sample tests: `smoke-sample.js`, `e2e-sample.js` to `e2e-sample-7.js` (the what-if page is in -7).
+Sample tests: `smoke-sample.js`, `e2e-sample.js` to `e2e-sample-8.js` (the what-if page is in -7,
+a different per-kg rate on one harvest in -8).
 
 ## Decisions the owner made (do not undo without asking)
 - Harvest form is laid out like the paper slip, one compact row per worker (24 Nov 2026):
@@ -86,6 +87,10 @@ Sample tests: `smoke-sample.js`, `e2e-sample.js` to `e2e-sample-7.js` (the what-
   the agent pays at least the usual average. Daily target and bonus days default to a typical worker's
   day and month in the records. It suggests only offers someone would actually earn.
 - The agent rate is usually unknown at harvest time; it is entered when the agent pays.
+- A worker's per-kg rate can differ on one harvest only (18 Dec 2026): harvest form → Rates and expenses →
+  "Different ₹ per kg for someone today?" (worker, rate, Why? — required). Saved as `kgRates[worker]` plus
+  `rateNotes[worker]` on the harvest (`harvestKgRates` in `core/books.js`); the wage line shows the reason.
+  Taking it off on edit goes back to the worker's usual rate (People & fields).
 - Differences between what was due and what was paid need a reason, and can carry a comment.
 - Each field can have a usual agent with dates; changing it warns about past harvests that disagree.
 - Manure: one purchase can hold several types sharing one transport charge; mixes record what went in

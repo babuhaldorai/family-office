@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useData } from '../data/DataContext';
 import { Page, Card, Row, Tag, Field, Num, Text, Select, DateField, Btn, Check, Muted, Chips, go, back, useForm } from '../ui/kit';
-import { computeDelivery, kgRateFor, MODES, agentForField } from '../core/books';
+import { computeDelivery, kgRateFor, harvestKgRates, MODES, agentForField } from '../core/books';
 import { deliveryOps, removeDeliveryOps } from '../data/actions';
 import { rainRecord } from '../data/weather';
 import { inr, num, sum, addDays, fmtDate, r2, uid } from '../core/util';
@@ -54,13 +54,14 @@ export default function Harvest({ id, query }) {
     otherDed: existing.otherDed ? String(existing.otherDed) : '', dedNote: existing.dedNote || '',
     rainMm: existing.rainMm != null ? String(existing.rainMm) : '', rainSource: 'entered',
     rate: existing.rate != null ? String(existing.rate) : '', dayWork: (existing.dayWork || []).map((w) => ({ ...w, days: String(w.days), dayRate: String(w.dayRate) })),
+    special: Object.entries(existing.rateNotes || {}).map(([workerId, reason]) => ({ workerId, kgRate: String(existing.kgRates?.[workerId] ?? ''), reason })),
     machine: !!existing.machine, note: existing.note || '', photos: photosOf(existing), todos: [],
     extras: books.entries.filter((e) => e.deliveryId === existing.id && e.kind === 'misc').map((e) => ({ id: e.id, category: e.category, amount: String(e.amount), mode: e.mode, by: e.by })),
   } : {
     date: query.date || today, fieldId: last?.fieldId || fields[0]?.id || '',
     agentId: agentForField(books.fieldById.get(last?.fieldId || fields[0]?.id), query.date || today) || last?.agentId || agents[0]?.id || '',
     groups: [blankGroup(workers[0]?.id)], dedMode: lastPerWorker ? 'worker' : 'whole', bagDed: '', waterDed: '', otherDed: '', dedNote: '',
-    rainMm: '', rainSource: '', rate: '', dayWork: [], machine: false, note: '', photos: [], todos: [], extras: [],
+    rainMm: '', rainSource: '', rate: '', dayWork: [], special: [], machine: false, note: '', photos: [], todos: [], extras: [],
   });
   const [more, setMore] = useState(!!(existing && (existing.rate != null || existing.note || existing.machine)));
   // the field's usual agent is filled in until the agent is chosen by hand
@@ -113,10 +114,10 @@ export default function Harvest({ id, query }) {
 
   const preview = useMemo(() => {
     const dayWork = f.dayWork.filter((w) => w.workerId && num(w.days) > 0);
-    const kgRates = {};
-    shaped.pickers.forEach((wid) => { if (wid) kgRates[wid] = dayWork.some((w) => w.workerId === wid) ? 0 : existing?.kgRates?.[wid] ?? kgRateFor(books.personById.get(wid)); });
-    return computeDelivery({ bags: shaped.bags, bagDed: shaped.bagDed, waterDed: shaped.waterDed, otherDed: shaped.otherDed, dedBy: shaped.dedBy, rate: f.rate, kgRates, dayWork }, books.personById);
-  }, [shaped, f.dayWork, f.rate, books, existing]);
+    const special = f.special.filter((s) => num(s.kgRate) > 0).map((s) => ({ ...s, reason: s.reason || '…' }));
+    const { kgRates, rateNotes } = harvestKgRates({ pickers: shaped.pickers, dayWork, special, existing, personById: books.personById });
+    return computeDelivery({ bags: shaped.bags, bagDed: shaped.bagDed, waterDed: shaped.waterDed, otherDed: shaped.otherDed, dedBy: shaped.dedBy, rate: f.rate, kgRates, rateNotes, dayWork }, books.personById);
+  }, [shaped, f.dayWork, f.special, f.rate, books, existing]);
   const wageOf = (wid) => preview.workers.find((w) => w.workerId === wid);
 
   const setGroup = (gi, patch) => set('groups', (gs) => gs.map((g, j) => (j === gi ? { ...g, ...(typeof patch === 'function' ? patch(g) : patch) } : g)));
@@ -265,7 +266,8 @@ export default function Harvest({ id, query }) {
         {preview.overDeducted && <div className="v2-tag r">The deduction is more than the weight of the bags.</div>}
         {!preview.ded && perWorker && <Muted>No deduction typed yet. Type it on the line under each worker.</Muted>}
         {can.money && preview.workers.filter((w) => w.wage > 0).map((w) => (
-          <Row key={w.workerId} left={`${books.nameOf(w.workerId) || 'Worker'}${w.kgRate ? ` · ${w.netKg.toFixed(1)} kg × ₹${w.kgRate}` : ''}${w.dayWage ? ` · ${w.days} day` : ''}`} right={inr(w.wage)} />
+          <Row key={w.workerId} left={`${books.nameOf(w.workerId) || 'Worker'}${w.kgRate ? ` · ${w.netKg.toFixed(1)} kg × ₹${w.kgRate}` : ''}${w.dayWage ? ` · ${w.days} day` : ''}`}
+            sub={w.rateNote ? `Different rate this time${w.rateNote !== '…' ? `: ${w.rateNote}` : ''}` : undefined} right={inr(w.wage)} />
         ))}
         {can.money && preview.wages > 0 && <Row left={<strong>Wages for this harvest</strong>} right={<strong>{inr(preview.wages)}</strong>} />}
       </Card>
@@ -282,6 +284,25 @@ export default function Harvest({ id, query }) {
           ))}
           <button type="button" className="v2-btn sec block" onClick={() => set('dayWork', (l) => [...l, { workerId: '', days: '1', dayRate: '' }])}>Someone on daily wage today?</button>
           {f.dayWork.length > 0 && <Muted>A worker on daily wage is paid the day's wage instead of per kg for this harvest.</Muted>}
+          {f.special.map((s, i) => {
+            const setS = (patch) => set('special', (l) => l.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+            const usual = kgRateFor(books.personById.get(s.workerId));
+            const options = shaped.pickers.filter((wid) => wid && (wid === s.workerId || !f.special.some((x) => x.workerId === wid)) && !f.dayWork.some((w) => w.workerId === wid && num(w.days) > 0));
+            return (
+              <div key={i} className="v2-stack" style={{ gap: 8, borderTop: '1px solid var(--line2)', paddingTop: 8 }}>
+                <div className="v2-cols" style={{ alignItems: 'flex-end' }}>
+                  <Field label="Different rate for"><Select value={s.workerId} onChange={(v) => setS({ workerId: v })} options={options.map((wid) => [wid, books.nameOf(wid)])} placeholder="Who?" /></Field>
+                  <Field label="₹ per kg this time"><Num value={s.kgRate} onChange={(v) => setS({ kgRate: v })} placeholder={s.workerId ? String(usual) : ''} /></Field>
+                  <button type="button" className="v2-x" style={{ flex: 'none' }} aria-label="Remove different rate" onClick={() => set('special', (l) => l.filter((_, j) => j !== i))}>×</button>
+                </div>
+                <Field label="Why?"><Text value={s.reason} onChange={(v) => setS({ reason: v })} placeholder="Steep slope, rain, bonus, helping out…" /></Field>
+                {s.workerId && <Muted>Usual rate ₹{usual} a kg. This rate is for this harvest only.</Muted>}
+              </div>
+            );
+          })}
+          {shaped.pickers.length > f.special.length && (
+            <button type="button" className="v2-btn sec block" onClick={() => set('special', (l) => [...l, { workerId: shaped.pickers.find((wid) => wid && !l.some((x) => x.workerId === wid)) || '', kgRate: '', reason: '' }])}>Different ₹ per kg for someone today?</button>
+          )}
           <Row top left={<strong>Agent rate</strong>} sub={linked ? `Set by the payment on ${fmtDate(linked.date)}` : 'Entered when the agent pays. The amount due stays blank until then.'}
             right={preview.rate != null ? <Tag kind="g">₹{preview.rate.toFixed(2)} · {inr(preview.value)}</Tag> : <Tag>Not known yet</Tag>} />
           <div className="v2-row top">
