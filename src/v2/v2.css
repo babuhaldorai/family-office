@@ -615,3 +615,15 @@
   .v2-kpi { padding: 10px 12px; }
   .v2-kpi-lines { font-size: 11.5px; }
 }
+
+/* Tea → Analytics: where each kg's price goes */
+.v2-kgbar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: 6px 0 8px; background: var(--line2, #eee); }
+.v2-kgbar span { display: block; height: 100%; }
+.v2-kgkey { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; margin-bottom: 6px; }
+.v2-kgkey i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+/* Harvest log: mark where a worker was not on the usual ₹6 a kg; average rate */
+.v2-ratemark { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 600; line-height: 16px; background: var(--amber-l); color: var(--amber-d); white-space: nowrap; vertical-align: 1px; }
+.v2-avgrate { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--tint, #EEF3EA); }
+.v2-avgrate strong { font-size: 18px; }
+.v2-avgrate em { font-style: normal; color: var(--muted, #667); font-size: 13px; width: 100%; }

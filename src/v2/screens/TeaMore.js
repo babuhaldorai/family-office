@@ -6,7 +6,7 @@ import { Card, Row, Tag, Money, Table, Muted, useWide, go, href } from '../ui/ki
 import { usePeriod, PeriodPicker } from '../ui/Period';
 import { inr, inRange, sum, fmtDate, r2 } from '../core/util';
 import { WORK_LABEL } from '../core/books';
-import { leafByMonth } from '../core/analytics';
+import { leafByMonth, rateBreakdown } from '../core/analytics';
 import { ChartCard, Columns, SERIES } from '../ui/Charts';
 import { Kpi, Kpis, Breakdown, pct } from '../ui/Summary';
 import { ChartsTab } from './Reports';
@@ -206,7 +206,42 @@ export function Maintenance({ manure, equipment }) {
 export function TeaAnalytics() {
   const { today } = useData();
   const ps = usePeriod(today, 'year');
-  return (<><PeriodPicker state={ps} /><ChartsTab period={ps.period} teaOnly /></>);
+  return (<><PeriodPicker state={ps} /><RateBreakdown period={ps.period} /><ChartsTab period={ps.period} teaOnly /></>);
+}
+
+// Where the agent's price per kg goes: deductions, wages, upkeep, and what is kept.
+const perKg = (v) => `₹${(v || 0).toFixed(2)}`;
+function RateBreakdown({ period }) {
+  const { books } = useData();
+  const r = useMemo(() => rateBreakdown(books, period), [books, period]);
+  const title = 'Where each kg\'s price goes';
+  if (!r) return <Card title={title}><Muted>No harvest in this period.</Muted></Card>;
+  if (r.agentRate == null) return <Card title={title}><Muted>No agent has paid for the leaf of this period yet, so the rate is not known. It shows once an agent payment with a rate is entered.</Muted></Card>;
+  const minus = (v) => `− ${perKg(v)}`;
+  const total = (x) => `${inr(Math.round(x.amount))} in this period`;
+  const kept = r.keepPerKg;
+  // one bar: the price before deductions, split into where it went
+  const parts = [
+    ['Deductions', r.dedPerKg, '#C9932E'], ['Wages', r.wagesPerKg, SERIES[1]], ['Upkeep', r.upkeepPerKg, '#9AA59D'], ['Kept', Math.max(0, kept), SERIES[0]],
+  ].filter((x) => x[1] > 0);
+  const whole = sum(parts, (x) => x[1]);
+  return (
+    <Card title={title}>
+      <div className="v2-muted v2-ct-sub">Per kg the agent paid for · {r.netKg.toLocaleString('en-IN')} kg paid for, out of {r.grossKg.toLocaleString('en-IN')} kg weighed</div>
+      {whole > 0 && (
+        <div className="v2-kgbar" role="img" aria-label={parts.map((x) => `${x[0]} ${perKg(x[1])}`).join(', ')}>
+          {parts.map(([l, v, c]) => <span key={l} style={{ width: `${(v / whole) * 100}%`, background: c }} title={`${l} ${perKg(v)} a kg`} />)}
+        </div>
+      )}
+      {whole > 0 && <div className="v2-kgkey">{parts.map(([l, v, c]) => <span key={l}><i style={{ background: c }} />{l} {perKg(v)}</span>)}</div>}
+      <Row left={<strong>Rate before deductions</strong>} sub="What the agent's price comes to on every kg weighed" right={<strong>{perKg(r.beforeDed)}</strong>} />
+      {r.ded.map((x) => <Row key={x.key} left={`${x.label} (${x.kg.toLocaleString('en-IN')} kg)`} sub={total(x)} right={<span className="v2-red">{minus(x.perKg)}</span>} />)}
+      <Row left={<strong>Agent rate, average</strong>} sub={r.dedPerKg > 0 ? `The deductions cost you ${perKg(r.dedPerKg)} a kg` : 'No deductions'} right={<strong>{perKg(r.agentRate)}</strong>} />
+      {r.costs.map((x) => <Row key={x.key} left={x.label} sub={total(x)} right={<span className="v2-red">{minus(x.perKg)}</span>} />)}
+      <Row left={<strong>Net average rate (what you keep)</strong>} sub={`${inr(Math.round(r.keep))} in this period`} right={<strong className={kept >= 0 ? 'v2-green' : 'v2-red'}>{perKg(kept)}</strong>} />
+      <Muted>Wages {perKg(r.wagesPerKg)} and upkeep {perKg(r.upkeepPerKg)} a kg. Leaf value and wages are from the harvests in this period; upkeep is the tea costs paid in this period (manure, field work, transport, repairs, equipment spread over its life).{r.unratedKg > 0 ? ` ${r.unratedKg.toLocaleString('en-IN')} kg is not priced yet and is counted at the average agent rate.` : ''}</Muted>
+    </Card>
+  );
 }
 
 // ── Weather (old Tea → Weather): rain against leaf ────────────────────────

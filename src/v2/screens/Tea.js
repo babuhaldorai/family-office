@@ -5,7 +5,7 @@ import { usePeriod, PeriodPicker } from '../ui/Period';
 import { inr, inRange, sum, fmtDate, num, r2, daysBetween } from '../core/util';
 import { photoBadge, photosOf } from '../core/photos';
 import { Icon } from '../ui/Icons';
-import { DIFF_LABEL, MODE_LABEL } from '../core/books';
+import { DIFF_LABEL, MODE_LABEL, DEFAULT_KG_RATE } from '../core/books';
 import { deliveriesCSV } from '../core/backup';
 import { equipmentOps, removeWithPayments } from '../data/actions';
 import { useDelete } from '../data/useDelete';
@@ -58,6 +58,18 @@ function HarvestLog({ tabBar }) {
   const rated = rows.filter((d) => d.value != null);
   const unratedKg = sum(rows.filter((d) => d.value == null), (d) => d.net);
   const netKg = sum(rows, (d) => d.net);
+  const ratedKg = sum(rated, (d) => d.net);
+  const avgRate = ratedKg > 0 ? sum(rated, (d) => d.value) / ratedKg : null;
+  // a small mark on a harvest where someone was not on the usual ₹6 a kg
+  const rateMark = (d) => {
+    if (!can.money) return null;
+    const odd = d.workers.filter((w) => w.kgRate > 0 && w.kgRate !== DEFAULT_KG_RATE);
+    const day = d.workers.filter((w) => w.dayWage > 0);
+    if (!odd.length && !day.length) return null;
+    const label = [...new Set(odd.map((w) => `₹${w.kgRate}`)), day.length ? 'Day wage' : ''].filter(Boolean).join(' · ');
+    const tip = [...odd.map((w) => `${books.nameOf(w.workerId)}: ₹${w.kgRate} a kg${w.rateNote ? ` (${w.rateNote})` : ''}`), ...day.map((w) => `${books.nameOf(w.workerId)}: daily wage`)].join('\n');
+    return <span className="v2-ratemark" title={tip}>{label}</span>;
+  };
   const monthName = (ps.preset === 'month' || ps.preset === 'lastMonth') ? new Date(ps.period.from + 'T00:00:00Z').toLocaleString('en-IN', { month: 'long', timeZone: 'UTC' }) : '';
   const title = monthName ? `${monthName} harvests` : 'Harvests';
   const kg = (v) => v.toFixed(1);
@@ -96,20 +108,20 @@ function HarvestLog({ tabBar }) {
           rows={rows.map((d) => ({
             key: d.id,
             cells: can.money ? [
-              <strong>{fmtDate(d.date, { year: false, dow: true })}</strong>, d.fieldName, d.agentName, kg(d.gross), kg(d.ded), <strong className="v2-green">{kg(d.net)}</strong>,
+              <span><strong>{fmtDate(d.date, { year: false, dow: true })}</strong>{rateMark(d)}</span>, d.fieldName, d.agentName, kg(d.gross), kg(d.ded), <strong className="v2-green">{kg(d.net)}</strong>,
               d.rate != null ? d.rate.toFixed(2) : '—', d.value != null ? inr(d.value) : '—', inr(d.wages),
               <Tag kind={STATUS[d.agentStatus][0]}>{STATUS[d.agentStatus][1]}</Tag>, photo(d),
             ] : [<strong>{fmtDate(d.date, { year: false, dow: true })}</strong>, d.fieldName, d.agentName, kg(d.gross), kg(d.ded), <strong className="v2-green">{kg(d.net)}</strong>, d.workers.map((w) => books.nameOf(w.workerId)).join(', '), photo(d)],
           }))}
           foot={can.money
-            ? ['Total', `${rows.length} days`, '', kg(sum(rows, (d) => d.gross)), kg(sum(rows, (d) => d.ded)), kg(netKg), '', inr(sum(rated, (d) => d.value)), inr(sum(rows, (d) => d.wages)), '', '']
+            ? ['Total', `${rows.length} days`, '', kg(sum(rows, (d) => d.gross)), kg(sum(rows, (d) => d.ded)), kg(netKg), avgRate != null ? `avg ${avgRate.toFixed(2)}` : '', inr(sum(rated, (d) => d.value)), inr(sum(rows, (d) => d.wages)), '', '']
             : ['Total', `${rows.length} days`, '', kg(sum(rows, (d) => d.gross)), kg(sum(rows, (d) => d.ded)), kg(netKg), '', '']}
         />
         )}
         {!wide && rows.length === 0 && <Muted>No harvest in this period.</Muted>}
         {!wide && rows.map((d) => (
           <div key={d.id} className="v2-rec">
-            <div className="v2-rec-h"><strong>{fmtDate(d.date, { year: false, dow: true })}</strong>{can.money && <Tag kind={STATUS[d.agentStatus][0]}>{STATUS[d.agentStatus][1]}</Tag>}</div>
+            <div className="v2-rec-h"><span><strong>{fmtDate(d.date, { year: false, dow: true })}</strong>{rateMark(d)}</span>{can.money && <Tag kind={STATUS[d.agentStatus][0]}>{STATUS[d.agentStatus][1]}</Tag>}</div>
             <div className="v2-rec-sub">{d.fieldName} · {d.agentName}</div>
             <div className="v2-rec-grid">
               <span><em>Weighed</em>{kg(d.gross)}</span><span><em>Deducted</em>{kg(d.ded)}</span><span className="g"><em>Net kg</em>{kg(d.net)}</span>
@@ -129,6 +141,13 @@ function HarvestLog({ tabBar }) {
           <div className="v2-sumbar v2-recsum">
             <div><strong>{rows.length} {rows.length === 1 ? 'day' : 'days'} · {kg(sum(rows, (d) => d.gross))} kg weighed</strong>
               <div className="v2-green" style={{ fontWeight: 600 }}>{kg(sum(rows, (d) => d.ded))} kg deducted · {kg(netKg)} kg net</div></div>
+          </div>
+        )}
+        {can.money && rows.length > 0 && (
+          <div className="v2-avgrate">
+            <span>Average agent rate</span>
+            <strong>{avgRate != null ? `₹${avgRate.toFixed(2)} a kg` : 'Not known yet'}</strong>
+            <em>{avgRate != null ? `on ${kg(ratedKg)} kg priced` : 'no agent has paid for these yet'}{netKg > 0 ? ` · wages ₹${(sum(rows, (d) => d.wages) / netKg).toFixed(2)} a kg` : ''}</em>
           </div>
         )}
         {can.money && unratedKg > 0 && <div className="v2-notice">{unratedKg.toFixed(1)} kg is waiting for a rate, so it is not in the money total yet.</div>}

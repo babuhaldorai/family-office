@@ -91,6 +91,12 @@ a different per-kg rate on one harvest in -8).
   "Different ₹ per kg for someone today?" (worker, rate, Why? — required). Saved as `kgRates[worker]` plus
   `rateNotes[worker]` on the harvest (`harvestKgRates` in `core/books.js`); the wage line shows the reason.
   Taking it off on edit goes back to the worker's usual rate (People & fields).
+- Harvest log (18 Dec 2026): a small amber mark by the date when any worker was not on ₹6 a kg (shows the
+  rate, or "Day wage"; names and reasons on hover); "Average agent rate" (₹ per kg priced, weighted by kg)
+  and wages per kg under the list, for the chosen filters, and "avg" in the table's Rate total.
+- Tea → Analytics starts with "Where each kg's price goes" (`rateBreakdown` in `core/analytics.js`, tested):
+  per kg the agent paid for — rate before deductions, less water/bag/other deductions = agent rate, less
+  wages and each upkeep cost (tea costs of the period as in the profit report) = net average rate kept.
 - Differences between what was due and what was paid need a reason, and can carry a comment.
 - Each field can have a usual agent with dates; changing it warns about past harvests that disagree.
 - Manure: one purchase can hold several types sharing one transport charge; mixes record what went in

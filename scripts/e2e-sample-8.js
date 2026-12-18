@@ -1,5 +1,7 @@
 // A different ₹ per kg for one worker on one harvest: needs a reason, the wage
-// uses it, and it is still there when the harvest is opened again.
+// uses it, and it is still there when the harvest is opened again. The harvest
+// log marks that day and shows the average rate; Tea → Analytics shows where
+// each kg's price goes, and its lines add up.
 // Runs against a REACT_APP_DEMO=1 build served on 4173.
 const { chromium } = require('playwright');
 const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); console.log('ok  ', m); };
@@ -36,6 +38,20 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); console.log(
     await page.waitForTimeout(400);
     t = await text();
     assert(/kg × ₹7/.test(t) && /Different rate this time: Steep slope/.test(t), `${width}px: opened again, it keeps ₹7 and the reason`);
+    // harvest log: a mark on that day, and the average rate at the bottom
+    await nav('/tea/harvest');
+    t = await text();
+    assert(await page.locator('.v2-ratemark', { hasText: '₹7' }).count() > 0, `${width}px: the harvest log marks the day with ₹7`);
+    assert(/Average agent rate\s*₹\d+\.\d\d a kg|Average agent rate\s*Not known yet/.test(t), `${width}px: the harvest log shows the average agent rate`);
+    // analytics: where each kg's price goes, adding up
+    await nav('/tea/analytics');
+    const card = page.locator('.v2-card', { hasText: "Where each kg's price goes" });
+    t = await card.innerText();
+    const money = (re) => Number((t.match(re) || [])[1]);
+    const before = money(/Rate before deductions[\s\S]*?₹([\d.]+)/), agent = money(/The deductions cost you ₹[\d.]+ a kg\s*₹([\d.]+)/), keep = money(/what you keep\)[\s\S]*?in this period\s*₹(-?[\d.]+)/);
+    const deds = [...t.matchAll(/deduction \([\d.,]+ kg\)[\s\S]*?− ₹([\d.]+)/g)].reduce((a, m) => a + Number(m[1]), 0);
+    assert(before > 0 && agent > 0 && Math.abs(before - deds - agent) < 0.03, `${width}px: analytics: ₹${before} before deductions − ₹${deds.toFixed(2)} = agent rate ₹${agent}`);
+    assert(/Worker wages/.test(t) && keep > 0 && keep < agent, `${width}px: analytics shows wages, upkeep and what you keep (₹${keep})`);
     assert(!errors.length, `${width}px: no page errors ${errors.join(' | ')}`);
     await page.close();
   }

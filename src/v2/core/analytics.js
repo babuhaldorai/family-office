@@ -152,3 +152,52 @@ export function yearOnYear(books, business = 'all', count = 3) {
   years.forEach((y, i) => { if (i) { const p = years[i - 1]; y.vs = { income: change(y.income, p.income), costs: change(y.costs, p.costs), profit: change(y.profit, p.profit), kg: change(y.kg, p.kg) }; } });
   return { years, monthNames: YEAR_MONTHS };
 }
+
+// Where the agent's price per kg goes, for the tea fields in a period
+// (Tea → Analytics). Everything is per kg the agent paid for (net kg), so
+// the lines add up: the rate before deductions, less what the water, bag and
+// other deductions cost, is the agent rate; less wages and upkeep, it is what
+// is kept per kg. Leaf value and wages are from the harvests of the period
+// (leaf not yet priced is counted at the period's average agent rate); upkeep
+// is the tea costs of the period as in the profit report (wages left out,
+// one-time costs in, equipment spread over its life).
+export function rateBreakdown(books, period) {
+  const ds = books.deliveries.filter((d) => inRange(d.date, period));
+  const net = sum(ds, (d) => d.net);
+  if (!(net > 0)) return null;
+  const rated = ds.filter((d) => d.rate != null && d.net > 0);
+  const ratedKg = sum(rated, (d) => d.net);
+  const agentRate = ratedKg > 0 ? sum(rated, (d) => d.value) / ratedKg : null;
+  const gross = sum(ds, (d) => d.gross);
+  const water = sum(ds, (d) => d.waterDed);
+  const bags = sum(ds, (d) => d.bagDed);
+  const other = sum(ds, (d) => d.otherDed);
+  const wages = sum(ds, (d) => d.wages);
+  const p = books.pnl(period, { business: 'tea' });
+  const upkeep = [
+    ...[...p.expense.entries()].filter(([c]) => c !== 'Worker wages').map(([c, v]) => ({ label: c, amount: v })),
+    ...[...p.oneTime.entries()].map(([c, v]) => ({ label: `${c} (one-time)`, amount: v })),
+    ...(p.equipShare > 0 ? [{ label: 'Equipment, spread over its life', amount: p.equipShare }] : []),
+  ].filter((x) => x.amount > 0).sort((a, b) => b.amount - a.amount);
+  const per = (amount) => r2(amount / net);
+  const R = agentRate || 0;
+  const ded = [
+    { key: 'water', label: 'Water deduction', kg: r2(water), perKg: per(R * water), amount: r2(R * water) },
+    { key: 'bags', label: 'Bag deduction', kg: r2(bags), perKg: per(R * bags), amount: r2(R * bags) },
+    { key: 'other', label: 'Other deduction', kg: r2(other), perKg: per(R * other), amount: r2(R * other) },
+  ].filter((x) => x.kg > 0);
+  const costs = [
+    { key: 'wages', label: 'Worker wages', perKg: per(wages), amount: r2(wages) },
+    ...upkeep.map((x) => ({ key: x.label, label: x.label, perKg: per(x.amount), amount: r2(x.amount), upkeep: true })),
+  ];
+  const upkeepTotal = sum(upkeep, (x) => x.amount);
+  const keep = R * net - wages - upkeepTotal;
+  return {
+    grossKg: r2(gross), netKg: r2(net), ratedKg: r2(ratedKg), unratedKg: r2(net - ratedKg),
+    agentRate: agentRate == null ? null : r2(agentRate),
+    beforeDed: agentRate == null ? null : r2((R * gross) / net),
+    dedPerKg: r2(sum(ded, (x) => (R * x.kg) / net)), ded,
+    wagesPerKg: per(wages), upkeepPerKg: per(upkeepTotal), costs,
+    keepPerKg: agentRate == null ? null : per(keep), keep: r2(keep),
+  };
+}

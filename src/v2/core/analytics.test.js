@@ -50,3 +50,28 @@ describe('chart numbers agree with the books', () => {
     expect(r2(sum(rentBars(b, year), (r) => r.value))).toBe(r2(sum(b.entries.filter((e) => e.kind === 'rent' && e.propertyId && inRange(e.date, year)), (e) => e.amount)));
   });
 });
+
+describe('where the agent price per kg goes', () => {
+  const { rateBreakdown } = require('./analytics');
+  const { buildBooks } = require('./books');
+  const { sampleData, SAMPLE_TODAY } = require('./sample');
+  const bk = buildBooks(sampleData(), SAMPLE_TODAY);
+  const period = { from: '2026-01-01', to: SAMPLE_TODAY };
+  const r = rateBreakdown(bk, period);
+  test('the lines add up: before deductions − deductions = agent rate; − wages − upkeep = kept', () => {
+    expect(r.agentRate).toBeGreaterThan(0);
+    expect(Math.abs(r.beforeDed - r.dedPerKg - r.agentRate)).toBeLessThan(0.02);
+    const costs = r.costs.reduce((s, c) => s + c.perKg, 0);
+    expect(Math.abs(r.agentRate - costs - r.keepPerKg)).toBeLessThan(0.05 + r.costs.length * 0.005);
+  });
+  test('wages per kg are about the ₹6 rate, and upkeep matches the profit report less wages', () => {
+    expect(r.wagesPerKg).toBeGreaterThan(5);
+    expect(r.wagesPerKg).toBeLessThan(8);
+    const p = bk.pnl(period, { business: 'tea' });
+    const upkeep = p.regular - (p.expense.get('Worker wages') || 0) + p.oneTimeTotal + p.equipShare;
+    expect(Math.abs(r.costs.filter((c) => c.upkeep).reduce((s, c) => s + c.amount, 0) - upkeep)).toBeLessThan(1);
+  });
+  test('nothing harvested gives nothing', () => {
+    expect(rateBreakdown(bk, { from: '1999-01-01', to: '1999-12-31' })).toBeNull();
+  });
+});
